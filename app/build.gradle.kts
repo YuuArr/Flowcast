@@ -1,0 +1,63 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "io.github.yuuarr.flowcast"
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+
+    defaultConfig {
+        applicationId = "io.github.yuuarr.flowcast"
+        minSdk = 26
+        targetSdk = 37
+        // Each CI run gets a higher versionCode, so a newer APK always installs over an older one.
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.0.0-dev"
+    }
+
+    // A project-only key, committed on purpose: it is not a secret (the app is not on the
+    // Play Store) and it keeps the signature identical across CI builds, so updates keep data.
+    signingConfigs {
+        create("flowcast") {
+            storeFile = file("flowcast-debug.keystore")
+            storePassword = "flowcast"
+            keyAlias = "flowcast"
+            keyPassword = "flowcast"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("flowcast")
+        }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("flowcast")
+            isMinifyEnabled = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.activity.compose)
+    testImplementation(libs.junit)
+}
+
+// SigningConfigTest reads these files, so changing them must re-run the tests.
+tasks.withType<Test>().configureEach {
+    inputs.file("build.gradle.kts")
+    inputs.file("flowcast-debug.keystore")
+}
