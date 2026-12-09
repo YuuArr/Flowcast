@@ -18,7 +18,7 @@ import java.time.LocalDate
 
 class ClaudeProviderTest {
     private val server = MockWebServer().apply { start() }
-    private val key = "sk-ant-TEST-not-real"
+    private val key = "test-claude-key-not-real"
     private val provider = ClaudeProvider(key, "claude-opus-5-5", server.url("/").toString().removeSuffix("/"), maxRetries = 0)
     private val ctx = AiContext(LocalDate.of(2026, 12, 9), listOf("Makan", "Lainnya"), listOf("Tunai", "DANA"))
 

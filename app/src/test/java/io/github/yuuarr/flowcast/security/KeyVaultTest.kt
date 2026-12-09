@@ -20,7 +20,7 @@ private class FakeCipher : KeyCipher {
 @RunWith(RobolectricTestRunner::class)
 class KeyVaultTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val key = "AIzaSyFAKE-0123456789-abcdefghijk"
+    private val key = "test-gemini-key-0123456789-abcdefghijk"
 
     @Test fun stores_only_ciphertext_and_roundtrips() = runTest {
         val vault = KeyVault(context, FakeCipher())

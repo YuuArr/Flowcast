@@ -1,11 +1,97 @@
 # Flowcast
 
-[![CI](https://github.com/YuuArr/flowcast/actions/workflows/ci.yml/badge.svg)](https://github.com/YuuArr/flowcast/actions/workflows/ci.yml)
+[![CI](https://github.com/YuuArr/Flowcast/actions/workflows/ci.yml/badge.svg)](https://github.com/YuuArr/Flowcast/actions/workflows/ci.yml)
 
-An Android app for recording daily spending in seconds: type it the way you would
-say it ("bakso 15rb, parkir 2rb"), or take a photo of a receipt, and AI turns it
-into transactions you review before saving. Data stays on the phone.
+**An AI-assisted personal finance tracker for Android.** Type spending the way you would say it
+(*"bakso 15rb, parkir goceng pakai DANA"*), or snap a receipt or a DANA screenshot. The AI turns it
+into transactions that you review before anything is saved. Ask questions about your spending in
+plain Indonesian and get a monthly summary. Your data stays on your phone.
 
-**Work in progress** — the first usable version (v1.0) is being built.
+> Ringkasan (Bahasa Indonesia) ada di [bawah](#ringkasan-bahasa-indonesia).
 
-By Yudis Jalu Wicaksono. MIT License.
+## Features (v1.0)
+
+| | |
+|---|---|
+| **Fast manual entry** | Indonesian amounts: `15000`, `15.000`, `15rb`, `1,5jt`, `goceng`, `ceban` |
+| **AI entry from text** | Free text with several transactions in one message; drafts to review |
+| **AI entry from photos** | Receipts and e-wallet screenshots (DANA), from the gallery or the camera |
+| **Learns your categories** | Correct a merchant's category once; next time it is applied automatically |
+| **Ask AI** | "Pengeluaran terbesarku untuk apa?" over this week, this month or last month |
+| **Monthly summary** | Totals per category, change vs last month, biggest items, optional AI insight |
+| **Wallets** | Cash, DANA, bank; transfers; balance adjustment that is not counted as spending |
+| **Export and backup** | CSV for Excel/Sheets; JSON backup and restore through the system file picker |
+| **App lock** | Fingerprint, face or phone PIN on open and after 1 minute in the background |
+| **Choice of AI** | Google Gemini (free tier) or Anthropic Claude (paid), with your own API key |
+
+## Screenshots
+
+Screenshots (with demo data) will be added in [`docs/screenshots/`](docs/screenshots/).
+
+## Install
+
+1. Open the latest [release](https://github.com/YuuArr/Flowcast/releases) on your phone and download `flowcast-v1.0.apk`.
+2. Open the file and allow installing from your browser or file manager when Android asks.
+3. In **Pengaturan → AI**, paste an API key:
+   - Gemini (free): create one at [Google AI Studio](https://aistudio.google.com/apikey), then tap **Muat model**.
+   - Claude (paid): create one at the [Anthropic Console](https://console.anthropic.com/).
+
+Every build is signed with the same key, so a newer APK installs over an older one and keeps your data.
+
+## Privacy
+
+- All transactions, wallets and settings are stored only on the phone (Room/SQLite). No account, no analytics, no crash upload.
+- Data leaves the phone only when you use an AI feature, and only what that feature needs:
+  the text or photo you are recording, the transactions of the period you ask about, or a month's per-category totals for an insight.
+- **Gemini free tier:** Google may use content sent on the free tier to improve its models. The app shows this before the first AI use.
+  Use paid Gemini or Claude if you do not want that.
+- API keys are encrypted with an Android Keystore AES-GCM key and are never logged or included in the app or this repository.
+- AI output is always a draft. Drafts with suspicious amounts, unknown categories or future dates are flagged and cannot be saved until fixed.
+
+## Architecture
+
+```
+app/  (Android, Jetpack Compose)
+ ├─ ui/        screens + ViewModels (home, history, wallets, entry, ask, summary, settings)
+ ├─ data/      Room database, DAOs, repository
+ ├─ ai/        builds the provider chosen in Settings
+ ├─ security/  app lock (BiometricPrompt), KeyVault (Keystore AES-GCM)
+ └─ image/     photo downscaling before upload
+core/ (pure Kotlin/JVM, unit-tested without Android)
+ ├─ Money      Indonesian amount parsing/formatting (whole Rupiah as Long)
+ ├─ Ledger     balances and totals (transfers/adjustments excluded)
+ ├─ Summary    monthly summary
+ ├─ io/        CSV export, JSON backup
+ └─ ai/        provider contract, prompts, JSON schema, draft validation, Gemini + Claude providers
+```
+
+More detail: [docs/architecture.md](docs/architecture.md).
+
+## Build
+
+Requirements: JDK 21 and the Android SDK (platform 37.1).
+
+```bash
+./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/`. CI runs the same command on every push and uploads the APK as an artifact;
+publishing a GitHub release attaches a release APK.
+
+## Tech stack
+
+Kotlin 2.5 · Jetpack Compose (Material 3) · Room · DataStore · Navigation Compose · BiometricPrompt · Android Keystore ·
+OkHttp (Gemini REST API) · Anthropic Java SDK (Claude) · kotlinx.serialization · JUnit, Robolectric, MockWebServer · GitHub Actions.
+
+## Ringkasan (Bahasa Indonesia)
+
+Flowcast adalah aplikasi Android pencatat keuangan pribadi berbantuan AI. Catat pengeluaran seperti chat
+("bakso 15rb, parkir goceng pakai DANA") atau foto struk/screenshot DANA; AI mengubahnya menjadi draf transaksi
+yang Anda periksa dulu sebelum disimpan. Ada fitur tanya-jawab ("pengeluaran terbesarku untuk apa?"), ringkasan
+bulanan, beberapa dompet, ekspor CSV, cadangan data, dan kunci aplikasi. Semua data tersimpan di HP; yang dikirim
+ke AI hanya teks/foto yang sedang dicatat atau transaksi periode yang ditanyakan. AI bisa memakai Gemini (gratis)
+atau Claude (berbayar) dengan API key milik sendiri.
+
+## Credits
+
+Made by **Yudis Jalu Wicaksono**. [MIT License](LICENSE).

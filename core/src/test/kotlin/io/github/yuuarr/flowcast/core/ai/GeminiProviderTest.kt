@@ -21,7 +21,7 @@ import java.util.Base64
 
 class GeminiProviderTest {
     private val server = MockWebServer().apply { start() }
-    private val key = "AIzaTEST-not-a-real-key-1234567890"
+    private val key = "test-gemini-key-not-real-1234567890"
     private val client = OkHttpClient()
     private val provider = GeminiProvider(key, "gemini-test", server.url("/"), client)
     private val ctx = AiContext(LocalDate.of(2026, 12, 9), listOf("Makan", "Lainnya"), listOf("Tunai", "DANA"))

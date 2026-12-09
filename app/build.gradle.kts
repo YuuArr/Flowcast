@@ -19,7 +19,7 @@ android {
         targetSdk = 37
         // Each CI run gets a higher versionCode, so a newer APK always installs over an older one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0.0-dev"
+        versionName = "1.0.0"
     }
 
     // A project-only key, committed on purpose: it is not a secret (the app is not on the
