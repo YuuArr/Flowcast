@@ -1,5 +1,6 @@
 package io.github.yuuarr.flowcast.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
@@ -66,7 +67,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             }
         }
     }) { padding ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("home") {
                 HomeScreen(viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, clock) } }),
                     onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") })
