@@ -76,6 +76,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
+    testImplementation(testFixtures(project(":core")))
 }
 
 // SigningConfigTest reads these files, so changing them must re-run the tests.
