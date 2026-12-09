@@ -82,6 +82,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             }
             composable("settings") {
                 SettingsScreen(onCategories = { nav.navigate("categories") }) {
+                    io.github.yuuarr.flowcast.ui.settings.AiSection(app.settings, app.vault, app.http)
                     io.github.yuuarr.flowcast.ui.settings.DataSection(repo, clock)
                     settingsExtra()
                 }

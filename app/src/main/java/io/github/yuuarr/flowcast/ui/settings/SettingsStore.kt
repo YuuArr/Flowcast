@@ -3,6 +3,10 @@ package io.github.yuuarr.flowcast.ui.settings
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.yuuarr.flowcast.ai.CLAUDE_DEFAULT_MODEL
+import io.github.yuuarr.flowcast.core.ai.GEMINI_DEFAULT_MODEL
+import io.github.yuuarr.flowcast.security.AiProviderId
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -12,8 +16,24 @@ private val Context.settings by preferencesDataStore("settings")
 /** Small app preferences (not secrets: API keys go to the Keystore-backed store in a later task). */
 class SettingsStore(private val context: Context) {
     private val lockKey = booleanPreferencesKey("app_lock_enabled")
+    private val providerKey = stringPreferencesKey("ai_provider")
+    private val geminiModelKey = stringPreferencesKey("gemini_model")
+    private val claudeModelKey = stringPreferencesKey("claude_model")
+    private val noticeKey = booleanPreferencesKey("ai_notice_ack")
 
     val lockEnabled: Flow<Boolean> = context.settings.data.map { it[lockKey] ?: false }
+
+    val aiProvider: Flow<AiProviderId> =
+        context.settings.data.map { p -> p[providerKey]?.let { runCatching { AiProviderId.valueOf(it) }.getOrNull() } ?: AiProviderId.GEMINI }
+    val geminiModel: Flow<String> = context.settings.data.map { it[geminiModelKey] ?: GEMINI_DEFAULT_MODEL }
+    val claudeModel: Flow<String> = context.settings.data.map { it[claudeModelKey] ?: CLAUDE_DEFAULT_MODEL }
+    /** The user has read the privacy notice shown before the first AI use. */
+    val aiNoticeAck: Flow<Boolean> = context.settings.data.map { it[noticeKey] ?: false }
+
+    suspend fun setAiProvider(id: AiProviderId) { context.settings.edit { it[providerKey] = id.name } }
+    suspend fun setGeminiModel(model: String) { context.settings.edit { it[geminiModelKey] = model } }
+    suspend fun setClaudeModel(model: String) { context.settings.edit { it[claudeModelKey] = model } }
+    suspend fun setAiNoticeAck() { context.settings.edit { it[noticeKey] = true } }
 
     suspend fun setLockEnabled(enabled: Boolean) {
         context.settings.edit { it[lockKey] = enabled }

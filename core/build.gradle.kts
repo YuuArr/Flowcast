@@ -7,6 +7,9 @@ plugins {
 kotlin { jvmToolchain(21) }
 
 dependencies {
-    implementation(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.serialization.json)
+    api(libs.coroutines.core)
+    api(libs.okhttp)
     testImplementation(libs.junit)
+    testImplementation(libs.mockwebserver)
 }

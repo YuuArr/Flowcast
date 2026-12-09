@@ -1,6 +1,7 @@
 package io.github.yuuarr.flowcast.core.ai
 
 import io.github.yuuarr.flowcast.core.MonthSummary
+import io.github.yuuarr.flowcast.core.model.CategoryRule
 import io.github.yuuarr.flowcast.core.model.Tx
 import io.github.yuuarr.flowcast.core.model.TxType
 import java.time.LocalDate
@@ -35,6 +36,8 @@ data class AiContext(
     val wallets: List<String>,
     val categoryNames: Map<Long, String> = emptyMap(),
     val walletNames: Map<Long, String> = emptyMap(),
+    /** Learned "merchant/keyword → category" rules; they beat the AI's category. */
+    val rules: List<CategoryRule> = emptyList(),
 )
 
 /** Failures a provider reports; each has an Indonesian message for the user. */
