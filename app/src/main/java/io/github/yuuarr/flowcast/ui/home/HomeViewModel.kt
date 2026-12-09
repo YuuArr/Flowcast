@@ -1,0 +1,42 @@
+package io.github.yuuarr.flowcast.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.yuuarr.flowcast.core.Ledger
+import io.github.yuuarr.flowcast.core.model.TxType
+import io.github.yuuarr.flowcast.data.FlowcastRepository
+import io.github.yuuarr.flowcast.ui.TxRow
+import io.github.yuuarr.flowcast.ui.label
+import io.github.yuuarr.flowcast.ui.toRow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import java.time.Clock
+import java.time.YearMonth
+
+data class WalletBalance(val id: Long, val name: String, val balance: Long)
+
+data class HomeState(
+    val monthLabel: String = "",
+    val monthExpense: Long = 0,
+    val monthIncome: Long = 0,
+    val wallets: List<WalletBalance> = emptyList(),
+    val recent: List<TxRow> = emptyList(),
+)
+
+class HomeViewModel(repo: FlowcastRepository, clock: Clock) : ViewModel() {
+    private val month = YearMonth.now(clock)
+
+    val state: StateFlow<HomeState> = combine(
+        repo.wallets(), repo.categories(), repo.transactions(month), repo.balances(),
+    ) { wallets, categories, txs, balances ->
+        HomeState(
+            monthLabel = month.label(),
+            monthExpense = Ledger.total(txs, TxType.EXPENSE),
+            monthIncome = Ledger.total(txs, TxType.INCOME),
+            wallets = wallets.filter { !it.archived }.map { WalletBalance(it.id, it.name, balances[it.id] ?: it.openingBalance) },
+            recent = txs.take(10).map { it.toRow(wallets, categories) },
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeState(monthLabel = month.label()))
+}

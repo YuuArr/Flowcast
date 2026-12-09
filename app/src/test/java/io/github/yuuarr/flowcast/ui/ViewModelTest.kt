@@ -1,0 +1,126 @@
+package io.github.yuuarr.flowcast.ui
+
+import io.github.yuuarr.flowcast.core.model.Tx
+import io.github.yuuarr.flowcast.core.model.TxSource
+import io.github.yuuarr.flowcast.core.model.TxType
+import io.github.yuuarr.flowcast.ui.history.HistoryViewModel
+import io.github.yuuarr.flowcast.ui.home.HomeViewModel
+import io.github.yuuarr.flowcast.ui.tx.TxEditViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDateTime
+import java.time.YearMonth
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class ViewModelTest {
+    private lateinit var t: TestDb
+
+    @Before
+    fun setUp() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        t = TestDb()
+        t.seed()
+    }
+
+    @After
+    fun tearDown() {
+        t.close()
+        Dispatchers.resetMain()
+    }
+
+    /** Room answers on its own thread, so wait in real time (not the test's virtual time). */
+    private suspend fun <T> Flow<T>.await(predicate: (T) -> Boolean): T =
+        withContext(Dispatchers.Default.limitedParallelism(1)) { withTimeout(5_000) { first(predicate) } }
+
+    private suspend fun expense(amount: Long, wallet: Long, category: Long, at: LocalDateTime) =
+        t.repo.saveTx(Tx(0, TxType.EXPENSE, amount, wallet, null, category, "", null, at, TxSource.MANUAL))
+
+    @Test
+    fun save_rejects_unparseable_amount() = runTest {
+        val vm = TxEditViewModel(t.repo, t.clock, txId = null)
+        vm.state.await { it.wallets.isNotEmpty() }
+        vm.setAmount("lima belas")
+        vm.save()
+        assertEquals("Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt", vm.state.value.error)
+        assertTrue(t.repo.allTransactions().isEmpty())
+
+        vm.setAmount("15rb")
+        vm.save()
+        assertNull(vm.state.value.error)
+        vm.state.await { it.saved }
+        val saved = t.repo.allTransactions().single()
+        assertEquals(15_000, saved.amount)
+        assertEquals(t.now, saved.occurredAt)
+    }
+
+    @Test
+    fun transfer_requires_two_different_wallets() = runTest {
+        val vm = TxEditViewModel(t.repo, t.clock, txId = null)
+        vm.state.await { it.wallets.isNotEmpty() }
+        vm.setType(TxType.TRANSFER)
+        vm.setAmount("50rb")
+        vm.setWallet(t.wallet("Bank"))
+        vm.setToWallet(t.wallet("Bank"))
+        vm.save()
+        assertEquals("Pilih dua dompet yang berbeda", vm.state.value.error)
+        assertTrue(t.repo.allTransactions().isEmpty())
+
+        vm.setToWallet(t.wallet("DANA"))
+        vm.save()
+        vm.state.await { it.saved }
+        val saved = t.repo.allTransactions().single()
+        assertEquals(TxType.TRANSFER, saved.type)
+        assertNull(saved.categoryId)
+    }
+
+    @Test
+    fun home_month_total_counts_expenses_only() = runTest {
+        val cash = t.wallet("Tunai")
+        expense(15_000, cash, t.category("Makan"), t.now.minusHours(2))
+        expense(99_000, cash, t.category("Makan"), t.now.minusMonths(1)) // last month
+        t.repo.saveTx(Tx(0, TxType.TRANSFER, 40_000, cash, t.wallet("DANA"), null, "", null, t.now, TxSource.MANUAL))
+        t.repo.adjustBalance(cash, actualBalance = 500_000, at = t.now)
+
+        val vm = HomeViewModel(t.repo, t.clock)
+        val state = vm.state.await { it.recent.size == 3 }
+        assertEquals(15_000, state.monthExpense)
+        assertEquals("Desember 2026", state.monthLabel)
+        assertEquals(500_000, state.wallets.single { it.name == "Tunai" }.balance)
+        assertEquals(40_000, state.wallets.single { it.name == "DANA" }.balance)
+    }
+
+    @Test
+    fun history_filters_by_wallet_and_category() = runTest {
+        val cash = t.wallet("Tunai")
+        val dana = t.wallet("DANA")
+        expense(10_000, cash, t.category("Makan"), t.now)
+        expense(20_000, dana, t.category("Makan"), t.now)
+        expense(30_000, dana, t.category("Transportasi"), t.now)
+
+        val vm = HistoryViewModel(t.repo, t.clock)
+        vm.state.await { it.items.size == 3 }
+        vm.filterWallet(dana)
+        assertEquals(listOf(20_000L, 30_000L), vm.state.await { it.items.size == 2 }.items.map { it.amount }.sorted())
+        vm.filterCategory(t.category("Makan"))
+        assertEquals(listOf(20_000L), vm.state.await { it.items.size == 1 }.items.map { it.amount })
+        vm.setMonth(YearMonth.of(2026, 11))
+        assertTrue(vm.state.await { it.month == YearMonth.of(2026, 11) }.items.isEmpty())
+    }
+}

@@ -75,6 +75,16 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
         }
     }
 
+    suspend fun tx(id: Long): Tx? = db.transactions().all().firstOrNull { it.id == id }?.toModel()
+
+    suspend fun addCategory(name: String, type: TxType): Long =
+        db.categories().insert(CategoryEntity(name = name.trim(), type = type, icon = "label", position = Int.MAX_VALUE))
+
+    suspend fun renameCategory(category: Category, name: String) {
+        val current = db.categories().observeAll().first().single { it.id == category.id }
+        db.categories().update(current.copy(name = name.trim()))
+    }
+
     suspend fun rules(): List<CategoryRule> = db.rules().all().map { it.toModel() }
 
     suspend fun saveRule(keyword: String, categoryId: Long) =
