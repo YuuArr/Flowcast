@@ -70,7 +70,8 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("home") {
                 HomeScreen(viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, clock) } }),
-                    onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") })
+                    onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") },
+                    onAi = { nav.navigate("entry") })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
@@ -86,6 +87,15 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                     io.github.yuuarr.flowcast.ui.settings.DataSection(repo, clock)
                     settingsExtra()
                 }
+            }
+            composable("entry") {
+                io.github.yuuarr.flowcast.ui.entry.EntryScreen(viewModel(factory = viewModelFactory {
+                    initializer {
+                        io.github.yuuarr.flowcast.ui.entry.EntryViewModel(
+                            repo, { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() }, clock,
+                        )
+                    }
+                }), onBack = { nav.popBackStack() })
             }
             composable("categories") {
                 CategoryScreen(viewModel(factory = viewModelFactory { initializer { CategoryViewModel(repo) } }),

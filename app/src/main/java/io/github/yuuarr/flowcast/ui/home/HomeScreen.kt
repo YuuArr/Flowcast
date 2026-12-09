@@ -26,7 +26,7 @@ import io.github.yuuarr.flowcast.core.Rupiah
 import io.github.yuuarr.flowcast.ui.TxRowItem
 
 @Composable
-fun HomeScreen(vm: HomeViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(vm: HomeViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> Unit, onAi: () -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsStateWithLifecycle()
     Scaffold(
         modifier = modifier,
@@ -43,6 +43,11 @@ fun HomeScreen(vm: HomeViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> Unit, m
                             fontWeight = FontWeight.Bold)
                         Text("Pemasukan ${Rupiah.format(state.monthIncome)}", style = MaterialTheme.typography.bodyMedium)
                     }
+                }
+            }
+            item {
+                androidx.compose.material3.OutlinedButton(onClick = onAi, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text("Catat dengan AI: ketik bebas atau foto struk")
                 }
             }
             item {
