@@ -29,6 +29,10 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
         return db.transactions().observeBetween(start.toString(), end.toString()).map { list -> list.map { it.toModel() } }
     }
 
+    /** Rows with start <= occurredAt < end. */
+    suspend fun transactionsBetween(start: LocalDateTime, end: LocalDateTime): List<Tx> =
+        db.transactions().observeBetween(start.toString(), end.toString()).first().map { it.toModel() }
+
     /** Current balance of every wallet, keyed by wallet id. */
     fun balances(): Flow<Map<Long, Long>> =
         combine(wallets(), db.transactions().observeAll()) { wallets, txs ->

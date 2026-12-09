@@ -71,7 +71,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             composable("home") {
                 HomeScreen(viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, clock) } }),
                     onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") },
-                    onAi = { nav.navigate("entry") })
+                    onAi = { nav.navigate("entry") }, onAsk = { nav.navigate("ask") }, onSummary = { nav.navigate("summary") })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
@@ -94,6 +94,22 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                         io.github.yuuarr.flowcast.ui.entry.EntryViewModel(
                             repo, { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() }, clock,
                         )
+                    }
+                }), onBack = { nav.popBackStack() })
+            }
+            composable("ask") {
+                io.github.yuuarr.flowcast.ui.ask.AskScreen(viewModel(factory = viewModelFactory {
+                    initializer {
+                        io.github.yuuarr.flowcast.ui.ask.AskViewModel(
+                            repo, { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() }, clock,
+                        )
+                    }
+                }), onBack = { nav.popBackStack() })
+            }
+            composable("summary") {
+                io.github.yuuarr.flowcast.ui.summary.SummaryScreen(viewModel(factory = viewModelFactory {
+                    initializer {
+                        io.github.yuuarr.flowcast.ui.summary.SummaryViewModel(repo, { app.ai.current() }, app.settings.aiNoticeAck, clock)
                     }
                 }), onBack = { nav.popBackStack() })
             }

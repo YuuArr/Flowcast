@@ -1,0 +1,71 @@
+package io.github.yuuarr.flowcast.ui.ask
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yuuarr.flowcast.ui.ChoiceRow
+import io.github.yuuarr.flowcast.ui.entry.AI_PRIVACY_NOTICE
+
+private val SUGGESTIONS = listOf(
+    "Pengeluaran terbesarku untuk apa?",
+    "Berapa total jajan dan minuman?",
+    "Hari apa aku paling boros?",
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AskScreen(vm: AskViewModel, onBack: () -> Unit) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Tanya AI") },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } })
+    }) { padding ->
+        Column(
+            Modifier.padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ChoiceRow(AskPeriod.entries, { it == s.period }, { it.label }, onSelect = vm::setPeriod)
+            OutlinedTextField(s.question, vm::setQuestion, Modifier.fillMaxWidth(), minLines = 2,
+                label = { Text("Pertanyaan") }, placeholder = { Text(SUGGESTIONS.first()) })
+            ChoiceRow(SUGGESTIONS, { it == s.question }, { it }, onSelect = vm::setQuestion)
+            Button(onClick = vm::ask, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (s.busy) "Sedang berpikir…" else "Tanya")
+            }
+            Text("Hanya transaksi periode \"${s.period.label}\" yang dikirim ke AI.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            s.answer?.let { Card(Modifier.fillMaxWidth()) { Text(it, Modifier.padding(16.dp)) } }
+        }
+    }
+    if (s.needsNotice) AlertDialog(
+        onDismissRequest = vm::dismissNotice,
+        title = { Text("Sebelum memakai AI") },
+        text = { Text(AI_PRIVACY_NOTICE) },
+        confirmButton = { TextButton(onClick = vm::acceptNotice) { Text("Saya mengerti") } },
+        dismissButton = { TextButton(onClick = vm::dismissNotice) { Text("Batal") } },
+    )
+}
