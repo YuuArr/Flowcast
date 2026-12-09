@@ -8,6 +8,7 @@ import io.github.yuuarr.flowcast.core.model.Tx
 import io.github.yuuarr.flowcast.core.model.TxSource
 import io.github.yuuarr.flowcast.core.model.TxType
 import io.github.yuuarr.flowcast.core.model.Wallet
+import io.github.yuuarr.flowcast.core.io.Snapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -89,4 +90,30 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
 
     suspend fun saveRule(keyword: String, categoryId: Long) =
         db.rules().put(CategoryRuleEntity(keyword.trim().lowercase(), categoryId))
+
+    /** Everything in the database, for backup. */
+    suspend fun snapshot(): Snapshot = db.withTransaction {
+        Snapshot(
+            wallets = db.wallets().all().map { it.toModel() },
+            categories = db.categories().all().map { it.toModel() },
+            transactions = db.transactions().all().map { it.toModel() },
+            rules = db.rules().all().map { it.toModel() },
+        )
+    }
+
+    /** Replaces ALL data with [snapshot] in one transaction (all or nothing). */
+    suspend fun restore(snapshot: Snapshot) = db.withTransaction {
+        db.transactions().deleteAll()
+        db.rules().deleteAll()
+        db.categories().deleteAll()
+        db.wallets().deleteAll()
+        snapshot.wallets.forEachIndexed { i, w ->
+            db.wallets().insert(WalletEntity(w.id, w.name, w.openingBalance, w.archived, position = i))
+        }
+        snapshot.categories.forEachIndexed { i, c ->
+            db.categories().insert(CategoryEntity(c.id, c.name, c.type, c.icon, c.internal, position = i))
+        }
+        snapshot.transactions.forEach { db.transactions().upsert(it.toEntity()) }
+        snapshot.rules.forEach { db.rules().put(CategoryRuleEntity(it.keyword, it.categoryId)) }
+    }
 }

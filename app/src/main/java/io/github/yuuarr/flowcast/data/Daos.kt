@@ -13,6 +13,12 @@ interface WalletDao {
     @Query("SELECT * FROM wallet ORDER BY position, id")
     fun observeAll(): Flow<List<WalletEntity>>
 
+    @Query("SELECT * FROM wallet ORDER BY position, id")
+    suspend fun all(): List<WalletEntity>
+
+    @Query("DELETE FROM wallet")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM wallet")
     suspend fun count(): Int
 
@@ -27,6 +33,12 @@ interface WalletDao {
 interface CategoryDao {
     @Query("SELECT * FROM category ORDER BY type, position, id")
     fun observeAll(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM category ORDER BY type, position, id")
+    suspend fun all(): List<CategoryEntity>
+
+    @Query("DELETE FROM category")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM category WHERE internal = 1 AND name = :name LIMIT 1")
     suspend fun internalByName(name: String): CategoryEntity?
@@ -53,12 +65,18 @@ interface TxDao {
     @Upsert
     suspend fun upsert(tx: TxEntity): Long
 
+    @Query("DELETE FROM tx")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM tx WHERE id = :id")
     suspend fun delete(id: Long)
 }
 
 @Dao
 interface RuleDao {
+    @Query("DELETE FROM category_rule")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM category_rule ORDER BY keyword")
     suspend fun all(): List<CategoryRuleEntity>
 

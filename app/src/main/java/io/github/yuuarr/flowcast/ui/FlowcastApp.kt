@@ -79,7 +79,12 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                 WalletScreen(viewModel(factory = viewModelFactory { initializer { WalletViewModel(repo, clock) } }),
                     onTransfer = { nav.navigate("tx/new?type=TRANSFER") })
             }
-            composable("settings") { SettingsScreen(onCategories = { nav.navigate("categories") }, extra = settingsExtra) }
+            composable("settings") {
+                SettingsScreen(onCategories = { nav.navigate("categories") }) {
+                    io.github.yuuarr.flowcast.ui.settings.DataSection(repo, clock)
+                    settingsExtra()
+                }
+            }
             composable("categories") {
                 CategoryScreen(viewModel(factory = viewModelFactory { initializer { CategoryViewModel(repo) } }),
                     onBack = { nav.popBackStack() })
