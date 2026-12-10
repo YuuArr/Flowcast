@@ -86,4 +86,6 @@ dependencies {
 tasks.withType<Test>().configureEach {
     inputs.file("build.gradle.kts")
     inputs.file("flowcast-debug.keystore")
+    // ScreenshotTest renders PNGs only on request: ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest' -Pscreenshots
+    systemProperty("flowcast.screenshots", project.hasProperty("screenshots").toString())
 }

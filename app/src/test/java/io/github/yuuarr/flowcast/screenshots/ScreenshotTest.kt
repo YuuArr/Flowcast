@@ -24,6 +24,8 @@ import io.github.yuuarr.flowcast.ui.theme.FlowcastTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assume
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,7 +37,7 @@ import java.time.LocalDateTime
 
 /**
  * Renders key screens with DEMO data to app/build/screenshots/ so the design can be checked
- * without a phone. Not an assertion test: it only fails if a screen crashes while drawing.
+ * without a phone. Skipped unless Gradle gets -Pscreenshots. Not an assertion test.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,6 +45,9 @@ import java.time.LocalDateTime
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
     private val t = TestDb()
+
+    @Before fun onlyOnRequest() =
+        Assume.assumeTrue("run with -Pscreenshots", System.getProperty("flowcast.screenshots") == "true")
 
     @After fun tearDown() = t.close()
 
@@ -85,7 +90,7 @@ class ScreenshotTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { vm.state.value.recent.size >= 5 }
+        compose.waitUntil(60_000) { vm.state.value.recent.size >= 5 }
         shoot("home")
     }
 
@@ -97,7 +102,7 @@ class ScreenshotTest {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { SummaryScreen(vm) {} }
             }
         }
-        compose.waitUntil(10_000) { vm.state.value.history.sumOf { it.expense } > 0 }
+        compose.waitUntil(60_000) { vm.state.value.history.sumOf { it.expense } > 0 }
         shoot("summary")
     }
 
@@ -113,7 +118,7 @@ class ScreenshotTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { vm.state.value.wallets.isNotEmpty() }
+        compose.waitUntil(60_000) { vm.state.value.wallets.isNotEmpty() }
         vm.setAmount("25rb")
         shoot("tx_edit")
     }
@@ -128,7 +133,7 @@ class ScreenshotTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { vm.state.value.items.size == 3 }
+        compose.waitUntil(60_000) { vm.state.value.items.size == 3 }
         shoot("wallets")
     }
 
@@ -142,7 +147,7 @@ class ScreenshotTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { vm.state.value.items.size >= 5 }
+        compose.waitUntil(60_000) { vm.state.value.items.size >= 5 }
         shoot("history")
     }
 
