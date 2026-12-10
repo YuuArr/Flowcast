@@ -38,7 +38,7 @@ fun HistoryScreen(vm: HistoryViewModel, onOpenTx: (Long) -> Unit, modifier: Modi
     LazyColumn(modifier.statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ScreenTitle("Riwayat", "${s.items.size} transaksi") }
         item {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = io.github.yuuarr.flowcast.ui.edge(), modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.setMonth(s.month.minusMonths(1)) }) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Bulan sebelumnya")

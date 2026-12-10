@@ -68,18 +68,22 @@ fun TxEditScreen(vm: TxEditViewModel, onDone: () -> Unit) {
                 label = { Text("Nominal") }, placeholder = { Text("15000, 15rb, 1,5jt") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
+            if (s.type != TxType.TRANSFER) {
+                // The name is what lists show; details below are optional.
+                OutlinedTextField(s.merchant, vm::setMerchant, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(if (s.type == TxType.INCOME) "Pemasukan" else "Pengeluaran") },
+                    placeholder = { Text(if (s.type == TxType.INCOME) "mis. Uang saku" else "mis. Makan siang") })
+                Text("Kategori", style = MaterialTheme.typography.labelLarge)
+                ChoiceRow(s.categories, { it.id == s.categoryId }, { it.name }, onSelect = { vm.setCategory(it.id) })
+            }
             Text(if (s.type == TxType.TRANSFER) "Dari dompet" else "Dompet", style = MaterialTheme.typography.labelLarge)
             ChoiceRow(s.wallets, { it.id == s.walletId }, { it.name }, onSelect = { vm.setWallet(it.id) })
             if (s.type == TxType.TRANSFER) {
                 Text("Ke dompet", style = MaterialTheme.typography.labelLarge)
                 ChoiceRow(s.wallets, { it.id == s.toWalletId }, { it.name }, onSelect = { vm.setToWallet(it.id) })
-            } else {
-                Text("Kategori", style = MaterialTheme.typography.labelLarge)
-                ChoiceRow(s.categories, { it.id == s.categoryId }, { it.name }, onSelect = { vm.setCategory(it.id) })
-                OutlinedTextField(s.merchant, vm::setMerchant, Modifier.fillMaxWidth(),
-                    label = { Text("Toko/tempat (opsional)") }, singleLine = true)
             }
-            OutlinedTextField(s.note, vm::setNote, Modifier.fillMaxWidth(), label = { Text("Catatan (opsional)") })
+            OutlinedTextField(s.note, vm::setNote, Modifier.fillMaxWidth(), minLines = 2,
+                label = { Text("Detail (opsional)") }, placeholder = { Text("mis. nasi padang + es teh, di kantin kampus") })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pickDate = true }) { Text(s.occurredAt.label()) }
             }

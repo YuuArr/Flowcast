@@ -123,4 +123,38 @@ class ViewModelTest {
         vm.setMonth(YearMonth.of(2026, 11))
         assertTrue(vm.state.await { it.month == YearMonth.of(2026, 11) }.items.isEmpty())
     }
+
+    @Test
+    fun archived_wallet_is_listed_and_can_come_back() = runTest {
+        val vm = io.github.yuuarr.flowcast.ui.wallet.WalletViewModel(t.repo, t.clock)
+        val bank = vm.state.awaitReal { it.items.size == 3 }.items.single { it.wallet.name == "Bank" }.wallet
+        vm.archive(bank)
+        var s = vm.state.awaitReal { it.archived.size == 1 }
+        assertEquals(listOf("Tunai", "DANA"), s.items.map { it.wallet.name })
+        assertEquals("Bank", s.archived.single().wallet.name)
+        vm.unarchive(s.archived.single().wallet)
+        s = vm.state.awaitReal { it.archived.isEmpty() }
+        assertEquals(3, s.items.size)
+    }
+
+    @Test
+    fun detail_shows_every_field_of_a_transaction() = runTest {
+        val dana = t.wallet("DANA")
+        val id = t.repo.saveTx(Tx(0, TxType.EXPENSE, 25_000, dana, null, t.category("Makan"), "nasi padang + es teh",
+            "Makan siang", LocalDateTime.of(2026, 12, 9, 12, 30), TxSource.AI_PHOTO))
+        val vm = io.github.yuuarr.flowcast.ui.tx.TxDetailViewModel(t.repo, id)
+        val d = vm.state.awaitReal { it.detail != null }.detail!!
+        assertEquals("Makan siang", d.title)
+        assertEquals("-Rp25.000", d.amountLabel)
+        assertEquals("Pengeluaran", d.typeLabel)
+        assertEquals("Makan", d.category)
+        assertEquals("DANA", d.wallet)
+        assertEquals("nasi padang + es teh", d.details)
+        assertEquals("9 Des 2026, 12:30", d.dateLabel)
+        assertEquals("Foto + AI", d.sourceLabel)
+
+        vm.delete()
+        assertTrue(vm.state.awaitReal { it.deleted }.deleted)
+        assertNull(t.repo.tx(id))
+    }
 }

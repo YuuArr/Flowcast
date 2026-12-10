@@ -21,12 +21,12 @@ class QuickParseTest {
     @Test fun simple_expenses() {
         one("beli makan 5k").let {
             assertEquals(TxType.EXPENSE, it.type); assertEquals(5_000L, it.amount)
-            assertEquals("Makan", it.categoryName); assertEquals("Beli makan", it.note)
+            assertEquals("Makan", it.categoryName); assertEquals("Beli makan", it.merchant)
         }
         one("bayar parkir 7k").let { assertEquals(7_000L, it.amount); assertEquals("Transportasi", it.categoryName) }
         one("kopi susu 18rb pakai dana").let {
             assertEquals(18_000L, it.amount); assertEquals("Minuman & Jajan", it.categoryName)
-            assertEquals("DANA", it.walletName); assertEquals("Kopi susu", it.note)
+            assertEquals("DANA", it.walletName); assertEquals("Kopi susu", it.merchant)
         }
         one("pulsa Rp 25.000").let { assertEquals(25_000L, it.amount); assertEquals("Pulsa & Internet", it.categoryName) }
         one("bensin 1,5 jt").let { assertEquals(1_500_000L, it.amount); assertEquals("Transportasi", it.categoryName) }

@@ -55,6 +55,7 @@ fun WalletScreen(vm: WalletViewModel, onTransfer: () -> Unit, modifier: Modifier
         items(s.items, key = { it.wallet.id }) { item ->
             val dark = s.items.firstOrNull() == item
             Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(),
+                border = if (dark) io.github.yuuarr.flowcast.ui.inkEdge() else io.github.yuuarr.flowcast.ui.edge(),
                 color = if (dark) Brand.Ink else MaterialTheme.colorScheme.surface,
                 contentColor = if (dark) Color.White else MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(18.dp)) {
@@ -91,6 +92,25 @@ fun WalletScreen(vm: WalletViewModel, onTransfer: () -> Unit, modifier: Modifier
                 androidx.compose.material3.OutlinedButton(onClick = onTransfer) { Text("Transfer") }
             }
         }
+        if (s.archived.isNotEmpty()) {
+            item {
+                Text("Diarsipkan", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 8.dp))
+                Text("Tidak muncul di pilihan dompet dan total saldo.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(s.archived, key = { "a" + it.wallet.id }) { item ->
+                io.github.yuuarr.flowcast.ui.Panel {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.wallet.name, style = MaterialTheme.typography.titleSmall)
+                            Text("Saldo ${Rupiah.format(item.balance)}", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { vm.unarchive(item.wallet) }) { Text("Keluarkan") }
+                    }
+                }
+            }
+        }
     }
 
     when (val d = dialog) {
@@ -99,7 +119,7 @@ fun WalletScreen(vm: WalletViewModel, onTransfer: () -> Unit, modifier: Modifier
             s.error, { vm.clearError(); dialog = null }) { name, opening -> if (vm.add(name, opening)) dialog = null }
         is WalletDialog.Edit -> TwoFieldDialog("Ubah dompet", "Nama", d.wallet.name, "Saldo awal", d.wallet.openingBalance.toString(),
             s.error, { vm.clearError(); dialog = null },
-            extra = { TextButton(onClick = { vm.archive(d.wallet); dialog = null }) { Text("Arsipkan") } },
+            extra = { TextButton(onClick = { vm.archive(d.wallet); dialog = null }) { Text("Arsipkan (bisa dikeluarkan lagi)") } },
         ) { name, opening -> if (vm.edit(d.wallet, name, opening)) dialog = null }
         is WalletDialog.Adjust -> TwoFieldDialog(
             "Sesuaikan saldo ${d.wallet.name}", null, "", "Saldo sebenarnya sekarang", d.balance.toString(), s.error,

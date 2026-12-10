@@ -15,13 +15,19 @@ import java.time.Clock
 import java.time.LocalDateTime
 
 data class WalletItem(val wallet: Wallet, val balance: Long)
-data class WalletState(val items: List<WalletItem> = emptyList(), val error: String? = null)
+data class WalletState(
+    val items: List<WalletItem> = emptyList(),
+    val error: String? = null,
+    /** Hidden from pickers and totals; the user can bring them back. */
+    val archived: List<WalletItem> = emptyList(),
+)
 
 class WalletViewModel(private val repo: FlowcastRepository, private val clock: Clock) : ViewModel() {
     private val error = MutableStateFlow<String?>(null)
 
     val state: StateFlow<WalletState> = combine(repo.wallets(), repo.balances(), error) { wallets, balances, err ->
-        WalletState(wallets.filter { !it.archived }.map { WalletItem(it, balances[it.id] ?: it.openingBalance) }, err)
+        val (archived, active) = wallets.map { WalletItem(it, balances[it.id] ?: it.openingBalance) }.partition { it.wallet.archived }
+        WalletState(active, err, archived)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WalletState())
 
     /** "0" and empty mean no opening balance; returns false (and sets an error) when the input is invalid. */
@@ -54,5 +60,6 @@ class WalletViewModel(private val repo: FlowcastRepository, private val clock: C
     }
 
     fun archive(wallet: Wallet) = viewModelScope.launch { repo.updateWallet(wallet.copy(archived = true)) }
+    fun unarchive(wallet: Wallet) = viewModelScope.launch { repo.updateWallet(wallet.copy(archived = false)) }
     fun clearError() { error.value = null }
 }

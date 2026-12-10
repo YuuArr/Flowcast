@@ -81,6 +81,7 @@ object QuickParse {
         val category = ruleCategory ?: guessed ?: ctx.categories.firstOrNull { it == "Lainnya" }
         val date = if (" kemarin " in " $raw ") ctx.today.minusDays(1).atStartOfDay() else null
 
-        return DraftTx(type, amount, category, wallet, null, note, date, flagged = false, reason = null)
+        // What the user typed becomes the transaction's name (what lists show); details stay empty.
+        return DraftTx(type, amount, category, wallet, note.ifEmpty { null }, "", date, flagged = false, reason = null)
     }
 }

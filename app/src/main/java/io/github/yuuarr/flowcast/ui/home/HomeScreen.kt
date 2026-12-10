@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yuuarr.flowcast.core.Rupiah
 import io.github.yuuarr.flowcast.ui.CircleAction
+import io.github.yuuarr.flowcast.ui.FlowIcons
+import io.github.yuuarr.flowcast.ui.inkEdge
 import io.github.yuuarr.flowcast.ui.CircleIconButton
 import io.github.yuuarr.flowcast.ui.Panel
 import io.github.yuuarr.flowcast.ui.SectionHeader
@@ -63,6 +64,7 @@ fun HomeScreen(
     vm: HomeViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> Unit, onAi: () -> Unit, onAsk: () -> Unit,
     onSummary: () -> Unit, onHistory: () -> Unit = {}, onWallets: () -> Unit = {}, modifier: Modifier = Modifier,
     userName: String = "", onRename: (String) -> Unit = {},
+    hideBalance: Boolean = false, onToggleHide: () -> Unit = {}, onTransfer: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var editingName by remember { mutableStateOf(false) }
@@ -72,13 +74,13 @@ fun HomeScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Header(state.greeting, userName, { editingName = true }, onAsk) }
-        item { BalanceCard(state, onAdd, onSummary) }
+        item { Header(state.greeting, userName, { editingName = true }, hideBalance, onToggleHide) }
+        item { BalanceCard(state, hideBalance, onTransfer, onSummary) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CircleAction("Catat", Icons.Filled.Edit, onAdd)
                 CircleAction("Tambah\ncepat", Icons.Filled.Add, onAi, highlight = true)
-                CircleAction("Tanya", Icons.Filled.Search, onAsk)
+                CircleAction("Tanya AI", Icons.Filled.Search, onAsk)
                 CircleAction("Laporan", Icons.Filled.DateRange, onSummary)
             }
         }
@@ -95,7 +97,7 @@ fun HomeScreen(
                                 }
                                 Text(w.name, style = MaterialTheme.typography.labelMedium, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                                Text(Rupiah.format(w.balance), style = MaterialTheme.typography.labelSmall,
+                                Text(moneyText(w.balance, hideBalance), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
@@ -123,10 +125,10 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(greeting: String, name: String, onAvatar: () -> Unit, onAsk: () -> Unit) {
+private fun Header(greeting: String, name: String, onAvatar: () -> Unit, hidden: Boolean, onToggleHide: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val initial = initialOf(name)
-        Surface(onClick = onAvatar, shape = CircleShape, color = Brand.Ink, modifier = Modifier.size(46.dp)) {
+        Surface(onClick = onAvatar, shape = CircleShape, color = Brand.Ink, border = inkEdge(), modifier = Modifier.size(46.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 if (initial.isEmpty()) Icon(Icons.Filled.Person, "Isi nama", tint = Brand.Lime)
                 else Text(initial, color = Brand.Lime, fontWeight = FontWeight.Black, fontSize = 22.sp)
@@ -137,13 +139,14 @@ private fun Header(greeting: String, name: String, onAvatar: () -> Unit, onAsk: 
             Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(welcomeFor(name), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        CircleIconButton(Icons.Filled.Send, "Tanya AI", onAsk)
+        CircleIconButton(if (hidden) FlowIcons.EyeOff else FlowIcons.Eye, if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
+            onToggleHide, dark = hidden)
     }
 }
 
 @Composable
-private fun BalanceCard(state: HomeState, onAdd: () -> Unit, onSummary: () -> Unit) {
-    Surface(shape = RoundedCornerShape(28.dp), color = Brand.Ink, contentColor = Color.White,
+private fun BalanceCard(state: HomeState, hidden: Boolean, onTransfer: () -> Unit, onSummary: () -> Unit) {
+    Surface(shape = RoundedCornerShape(28.dp), color = Brand.Ink, contentColor = Color.White, border = inkEdge(),
         modifier = Modifier.fillMaxWidth().height(196.dp)) {
         Row(Modifier.padding(18.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -157,23 +160,27 @@ private fun BalanceCard(state: HomeState, onAdd: () -> Unit, onSummary: () -> Un
                 }
                 Column {
                     Text("Total saldo", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
-                    Text(Rupiah.format(state.totalBalance), fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(moneyText(state.totalBalance, hidden), fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Column {
                         Text("Keluar bulan ini", fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f))
-                        Text(Rupiah.format(state.monthExpense), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(moneyText(state.monthExpense, hidden), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Column {
                         Text("Masuk", fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f))
-                        Text(Rupiah.format(state.monthIncome), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Brand.Lime)
+                        Text(moneyText(state.monthIncome, hidden), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Brand.Lime)
                     }
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Surface(onClick = onAdd, shape = RoundedCornerShape(22.dp), color = Brand.Lime, contentColor = Brand.Ink,
-                modifier = Modifier.width(54.dp).fillMaxHeight()) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, "Catat transaksi", Modifier.size(28.dp)) }
+            Surface(onClick = onTransfer, shape = RoundedCornerShape(22.dp), color = Brand.Lime, contentColor = Brand.Ink,
+                modifier = Modifier.width(58.dp).fillMaxHeight()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Icon(FlowIcons.Swap, null, Modifier.size(26.dp))
+                    Text("Transfer", fontSize = 10.sp, maxLines = 1, fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
     }
@@ -187,7 +194,7 @@ fun NameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit)
         onDismissRequest = onDismiss,
         title = { Text("Nama panggilan") },
         text = {
-            OutlinedTextField(text, { text = it.take(20) }, singleLine = true, placeholder = { Text("mis. Yudis") },
+            OutlinedTextField(text, { text = it.take(20) }, singleLine = true, placeholder = { Text("mis. Rina") },
                 supportingText = { Text("Hanya disimpan di HP ini.") })
         },
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Simpan") } },

@@ -59,7 +59,7 @@ fun AskScreen(vm: AskViewModel, onBack: () -> Unit) {
             Text("Hanya transaksi periode \"${s.period.label}\" yang dikirim ke AI.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            s.answer?.let { Card(Modifier.fillMaxWidth()) { Text(it, Modifier.padding(16.dp)) } }
+            s.answer?.let { io.github.yuuarr.flowcast.ui.Panel { Text(it, Modifier.padding(16.dp)) } }
         }
     }
     if (s.needsNotice) AlertDialog(

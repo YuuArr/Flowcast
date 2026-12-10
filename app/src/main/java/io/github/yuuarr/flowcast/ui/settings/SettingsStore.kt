@@ -22,6 +22,7 @@ class SettingsStore(private val context: Context) {
     private val noticeKey = booleanPreferencesKey("ai_notice_ack")
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
     private val nameKey = stringPreferencesKey("user_name")
+    private val hideBalanceKey = booleanPreferencesKey("hide_balance")
 
     val lockEnabled: Flow<Boolean> = context.settings.data.map { it[lockKey] ?: false }
 
@@ -41,6 +42,10 @@ class SettingsStore(private val context: Context) {
     suspend fun setOnboardingDone() { context.settings.edit { it[onboardingKey] = true } }
 
     /** The nickname shown on Home; stays on the phone. Empty when the user skipped it. */
+    /** Home shows "Rp•••" instead of amounts (for using the phone in public). */
+    val hideBalance: Flow<Boolean> = context.settings.data.map { it[hideBalanceKey] ?: false }
+    suspend fun setHideBalance(hide: Boolean) { context.settings.edit { it[hideBalanceKey] = hide } }
+
     val userName: Flow<String> = context.settings.data.map { it[nameKey].orEmpty() }
     suspend fun setUserName(name: String) {
         context.settings.edit { it[nameKey] = io.github.yuuarr.flowcast.ui.home.cleanName(name) }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Home without duplicate buttons: the eye button hides or shows all amounts ("Rp•••••"), the lime button on the
+  balance card opens Transfer; "Tanya AI" stays in the round actions.
+- Manual entry: the old "Toko/tempat" field is now the transaction's name ("Pengeluaran"/"Pemasukan", what lists
+  show), right under the amount; "Catatan" became "Detail (opsional)". Quick add fills the name the same way.
+- Tapping a transaction opens a read-only "Rincian transaksi" page; "Ubah" and "Hapus" (with confirmation) are
+  separate buttons.
+- Archived wallets are listed under "Diarsipkan" on the Wallets tab with a "Keluarkan" button.
+- Clearer layout in both themes: darker page background, outlined cards and buttons, black blocks get an edge in
+  dark mode.
 - Quick add replaces "Foto/AI" on Home: short notes like "beli makan 5k" or "parkir 7k pakai dana" are read on the
   phone with no AI call and no internet; photos and harder sentences still go to the AI. Example chips on the screen.
 - AI photo reading is faster (Gemini thinking turned off for reading, with a fallback for models that need it).

@@ -80,12 +80,15 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("home") {
                 val name by app.settings.userName.collectAsStateWithLifecycle("")
+                val hidden by app.settings.hideBalance.collectAsStateWithLifecycle(false)
                 val scope = rememberCoroutineScope()
                 HomeScreen(viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, clock) } }),
                     onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") },
                     onAi = { nav.navigate("entry") }, onAsk = { nav.navigate("ask") }, onSummary = { nav.navigate("summary") },
                     onHistory = { go("history") }, onWallets = { go("wallets") },
-                    userName = name, onRename = { scope.launch { app.settings.setUserName(it) } })
+                    userName = name, onRename = { scope.launch { app.settings.setUserName(it) } },
+                    hideBalance = hidden, onToggleHide = { scope.launch { app.settings.setHideBalance(!hidden) } },
+                    onTransfer = { nav.navigate("tx/new?type=TRANSFER") })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
@@ -142,6 +145,15 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             }
             composable("tx/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                 val id = e.arguments!!.getLong("id")
+                val vm: io.github.yuuarr.flowcast.ui.tx.TxDetailViewModel =
+                    viewModel(factory = viewModelFactory { initializer { io.github.yuuarr.flowcast.ui.tx.TxDetailViewModel(repo, id) } })
+                // Coming back from "Ubah" shows the edited values.
+                androidx.compose.runtime.LaunchedEffect(e.lifecycle) { vm.reload() }
+                io.github.yuuarr.flowcast.ui.tx.TxDetailScreen(vm, onBack = { nav.popBackStack() },
+                    onEdit = { nav.navigate("tx/$id/edit") })
+            }
+            composable("tx/{id}/edit", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
+                val id = e.arguments!!.getLong("id")
                 TxEditScreen(viewModel(factory = viewModelFactory { initializer { TxEditViewModel(repo, clock, id) } }),
                     onDone = { nav.popBackStack() })
             }
@@ -152,7 +164,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
 @Composable
 internal fun PillNavBar(route: String?, onSelect: (String) -> Unit) {
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp, top = 4.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = CircleShape, color = Brand.Ink, shadowElevation = 8.dp) {
+        Surface(shape = CircleShape, color = Brand.Ink, shadowElevation = 8.dp, border = inkEdge()) {
             Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.forEach { tab ->
                     val selected = route == tab.route

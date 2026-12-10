@@ -3,6 +3,7 @@ package io.github.yuuarr.flowcast.screenshots
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -146,6 +147,7 @@ class ScreenshotTest {
         }
         compose.waitUntil(60_000) { vm.state.value.wallets.isNotEmpty() }
         vm.setAmount("25rb")
+        vm.setMerchant("Makan siang")
         shoot("tx_edit")
     }
 
@@ -161,6 +163,49 @@ class ScreenshotTest {
         }
         compose.waitUntil(60_000) { vm.state.value.items.size == 3 }
         shoot("wallets")
+    }
+
+    @Test fun home_dark() {
+        demoData()
+        val vm = HomeViewModel(t.repo, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = true) {
+                androidx.compose.material3.Scaffold(containerColor = MaterialTheme.colorScheme.background,
+                    bottomBar = { io.github.yuuarr.flowcast.ui.PillNavBar("home") {} }) { p ->
+                    HomeScreen(vm, {}, {}, {}, {}, {}, userName = "Rina", modifier = Modifier.padding(p))
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.recent.size >= 5 }
+        shoot("home_dark")
+    }
+
+    @Test fun tx_detail() {
+        demoData()
+        val id = runBlocking {
+            t.repo.saveTx(Tx(0, TxType.EXPENSE, 32_000, t.wallet("DANA"), null, t.category("Makan"), "nasi padang + es teh",
+                "Makan siang", LocalDateTime.of(2026, 12, 9, 12, 30), TxSource.AI_PHOTO))
+        }
+        val vm = io.github.yuuarr.flowcast.ui.tx.TxDetailViewModel(t.repo, id)
+        compose.setContent { FlowcastTheme(dark = false) { io.github.yuuarr.flowcast.ui.tx.TxDetailScreen(vm, {}, {}) } }
+        compose.waitUntil(60_000) { vm.state.value.detail != null }
+        shoot("tx_detail")
+    }
+
+    @Test fun wallets_archived_dark() {
+        demoData()
+        val vm = io.github.yuuarr.flowcast.ui.wallet.WalletViewModel(t.repo, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = true) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.wallet.WalletScreen(vm, {})
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.items.size == 3 }
+        vm.archive(vm.state.value.items.last().wallet)
+        compose.waitUntil(60_000) { vm.state.value.archived.size == 1 }
+        shoot("wallets_archived_dark")
     }
 
     @Test fun history() {

@@ -63,3 +63,6 @@ fun welcomeFor(name: String): String = name.trim().let { if (it.isEmpty()) "Sela
 
 /** A name as stored: one line, trimmed, at most 20 characters. */
 fun cleanName(name: String): String = name.replace(Regex("""\s+"""), " ").trim().take(20)
+
+/** An amount, or a mask when the user hid their balance. */
+fun moneyText(amount: Long, hidden: Boolean): String = if (hidden) "Rp•••••" else io.github.yuuarr.flowcast.core.Rupiah.format(amount)

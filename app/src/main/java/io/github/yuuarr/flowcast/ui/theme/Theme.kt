@@ -21,7 +21,7 @@ object Brand {
     val LimeDeep = Color(0xFF9DC72E)
     val Ink = Color(0xFF151515)
     val InkSoft = Color(0xFF2A2A2A)
-    val Paper = Color(0xFFF3F5EC)
+    val Paper = Color(0xFFE9EDDF)
     val Mist = Color(0xFF8E9188)
     val Danger = Color(0xFFE5484D)
 }
@@ -35,10 +35,10 @@ private val Light = lightColorScheme(
     tertiary = Brand.LimeDeep, onTertiary = Brand.Ink,
     background = Brand.Paper, onBackground = Brand.Ink,
     surface = Color.White, onSurface = Brand.Ink,
-    surfaceVariant = Color(0xFFEEF1E4), onSurfaceVariant = Color(0xFF5F625A),
+    surfaceVariant = Color(0xFFEEF1E4), onSurfaceVariant = Color(0xFF55584F),
     surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White,
     surfaceContainerLow = Color.White, surfaceContainerLowest = Color.White,
-    outline = Color(0xFFD9DCD0), outlineVariant = Color(0xFFE6E8DE),
+    outline = Color(0xFFADB2A2), outlineVariant = Color(0xFFD6DACB),
     error = Brand.Danger, errorContainer = Color(0xFFFFE4E1), onErrorContainer = Color(0xFF5C0F12),
 )
 
@@ -48,13 +48,13 @@ private val Dark = darkColorScheme(
     secondary = Color.White, onSecondary = Brand.Ink,
     secondaryContainer = Brand.Lime, onSecondaryContainer = Brand.Ink,
     tertiary = Brand.LimeDeep, onTertiary = Brand.Ink,
-    background = Color(0xFF0E0F0C), onBackground = Color.White,
-    surface = Color(0xFF1B1C18), onSurface = Color.White,
-    surfaceVariant = Color(0xFF262822), onSurfaceVariant = Color(0xFFB4B7AC),
-    surfaceContainer = Color(0xFF1B1C18), surfaceContainerHigh = Color(0xFF22241F),
-    surfaceContainerHighest = Color(0xFF2A2C26), surfaceContainerLow = Color(0xFF1B1C18),
-    surfaceContainerLowest = Color(0xFF141511),
-    outline = Color(0xFF3A3C35), outlineVariant = Color(0xFF2E3029),
+    background = Color(0xFF080907), onBackground = Color.White,
+    surface = Color(0xFF1E201B), onSurface = Color.White,
+    surfaceVariant = Color(0xFF2C2F28), onSurfaceVariant = Color(0xFFBDC0B5),
+    surfaceContainer = Color(0xFF1E201B), surfaceContainerHigh = Color(0xFF262922),
+    surfaceContainerHighest = Color(0xFF2E3129), surfaceContainerLow = Color(0xFF1E201B),
+    surfaceContainerLowest = Color(0xFF161813),
+    outline = Color(0xFF63675B), outlineVariant = Color(0xFF3A3E35),
     error = Color(0xFFFF6B6B),
 )
 

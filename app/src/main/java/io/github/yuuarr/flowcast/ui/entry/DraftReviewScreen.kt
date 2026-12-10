@@ -60,7 +60,9 @@ fun EntryScreen(vm: EntryViewModel, onBack: () -> Unit) {
                 Card(
                     Modifier.fillMaxWidth(),
                     colors = if (!d.isValid) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                    else CardDefaults.cardColors(),
+                    else CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = if (!d.isValid) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                    else io.github.yuuarr.flowcast.ui.edge(),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (d.flagged && d.reason != null) Text(d.reason, color = MaterialTheme.colorScheme.error,
@@ -73,8 +75,8 @@ fun EntryScreen(vm: EntryViewModel, onBack: () -> Unit) {
                             onSelect = { vm.updateCategory(i, it.id) })
                         ChoiceRow(s.wallets, { it.id == d.walletId }, { it.name }, onSelect = { vm.updateWallet(i, it.id) })
                         OutlinedTextField(d.merchant, { vm.updateMerchant(i, it) }, Modifier.fillMaxWidth(),
-                            label = { Text("Toko/tempat") }, singleLine = true)
-                        OutlinedTextField(d.note, { vm.updateNote(i, it) }, Modifier.fillMaxWidth(), label = { Text("Catatan") })
+                            label = { Text(if (d.type == io.github.yuuarr.flowcast.core.model.TxType.INCOME) "Pemasukan" else "Pengeluaran") }, singleLine = true)
+                        OutlinedTextField(d.note, { vm.updateNote(i, it) }, Modifier.fillMaxWidth(), label = { Text("Detail (opsional)") })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Tanggal ${d.date}", Modifier.padding(top = 12.dp))
                             TextButton(onClick = { vm.updateDate(i, d.date.minusDays(1)) }) { Text("−1 hari") }

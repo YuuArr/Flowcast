@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,8 +108,22 @@ fun TxRowItem(row: TxRow, onClick: () -> Unit) {
 /** White rounded panel used for every content block. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, content = content)
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+        border = edge(), content = content)
 }
+
+/** Thin outline that keeps cards apart from the page, in both themes. */
+@Composable
+fun edge() = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+
+/** True on the dark theme (checked from the colours, so previews follow the theme passed in). */
+@Composable
+fun isDarkTheme() = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/** Ink-black blocks (balance card, nav bar) need a visible edge on the dark theme, whose page is nearly black too. */
+@Composable
+fun inkEdge(): androidx.compose.foundation.BorderStroke? =
+    if (isDarkTheme()) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
 
 /** "Title ........ Lihat semua >" header inside a panel. */
 @Composable
@@ -132,6 +147,7 @@ fun CircleAction(label: String, icon: ImageVector, onClick: () -> Unit, highligh
     Surface(
         onClick = onClick, modifier = modifier.size(76.dp), shape = CircleShape,
         color = if (highlight) Brand.Lime else MaterialTheme.colorScheme.surface,
+        border = if (highlight) null else edge(),
         contentColor = if (highlight) Brand.Ink else MaterialTheme.colorScheme.onSurface,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -148,6 +164,7 @@ fun CircleAction(label: String, icon: ImageVector, onClick: () -> Unit, highligh
 fun CircleIconButton(icon: ImageVector, description: String, onClick: () -> Unit, dark: Boolean = false) {
     Surface(onClick = onClick, shape = CircleShape, modifier = Modifier.size(44.dp),
         color = if (dark) Brand.Ink else MaterialTheme.colorScheme.surface,
+        border = if (dark) inkEdge() else edge(),
         contentColor = if (dark) Color.White else MaterialTheme.colorScheme.onSurface) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(20.dp)) }
     }
@@ -163,7 +180,7 @@ fun TxType.label() = when (this) {
 @Composable
 fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

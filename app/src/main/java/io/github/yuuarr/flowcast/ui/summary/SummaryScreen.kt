@@ -68,7 +68,7 @@ fun SummaryScreen(vm: SummaryViewModel, onBack: () -> Unit) {
             Text("Laporan", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
         }
         // month switcher as a pill
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = io.github.yuuarr.flowcast.ui.edge(), modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.setMonth(s.month.minusMonths(1)) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Bulan sebelumnya")
@@ -135,7 +135,7 @@ fun SummaryScreen(vm: SummaryViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        Surface(shape = RoundedCornerShape(28.dp), color = Brand.Ink, contentColor = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(28.dp), color = Brand.Ink, contentColor = Color.White, border = io.github.yuuarr.flowcast.ui.inkEdge(), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("✨ Insight AI", style = MaterialTheme.typography.titleMedium, color = Brand.Lime)
                 Text(s.insight ?: "Minta AI membaca ringkasan bulan ini dan memberi satu saran kecil.",
@@ -151,7 +151,8 @@ fun SummaryScreen(vm: SummaryViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun StatCard(title: String, value: String, note: String, bg: Color, fg: Color, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(26.dp), color = bg, contentColor = fg, modifier = modifier.height(132.dp)) {
+    Surface(shape = RoundedCornerShape(26.dp), color = bg, contentColor = fg, modifier = modifier.height(132.dp),
+        border = if (bg == Brand.Ink) io.github.yuuarr.flowcast.ui.inkEdge() else null) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Surface(shape = CircleShape, color = fg.copy(alpha = 0.1f)) {
                 Text(title, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))

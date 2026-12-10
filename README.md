@@ -34,8 +34,10 @@ Rendered from the app's own code with demo data (`ScreenshotTest`):
 | <img src="docs/screenshots/onboarding.png" width="240"> | <img src="docs/screenshots/home.png" width="240"> | <img src="docs/screenshots/summary.png" width="240"> |
 | **History** | **Wallets** | **Manual entry** |
 | <img src="docs/screenshots/history.png" width="240"> | <img src="docs/screenshots/wallets.png" width="240"> | <img src="docs/screenshots/tx_edit.png" width="240"> |
-| **Quick add** | **Quick add: read on the phone** | |
-| <img src="docs/screenshots/entry_empty.png" width="240"> | <img src="docs/screenshots/entry_quick.png" width="240"> | |
+| **Quick add** | **Quick add: read on the phone** | **Transaction details** |
+| <img src="docs/screenshots/entry_empty.png" width="240"> | <img src="docs/screenshots/entry_quick.png" width="240"> | <img src="docs/screenshots/tx_detail.png" width="240"> |
+| **Dark mode** | **Archived wallets (dark)** | |
+| <img src="docs/screenshots/home_dark.png" width="240"> | <img src="docs/screenshots/wallets_archived_dark.png" width="240"> | |
 
 ## Install
 
