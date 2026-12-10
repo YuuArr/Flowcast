@@ -3,7 +3,6 @@ package io.github.yuuarr.flowcast
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,8 +10,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,6 +19,14 @@ import androidx.fragment.app.FragmentActivity
 import io.github.yuuarr.flowcast.security.AppLock
 import io.github.yuuarr.flowcast.security.AppLockPolicy
 import io.github.yuuarr.flowcast.ui.FlowcastApp
+import io.github.yuuarr.flowcast.ui.onboarding.OnboardingScreen
+import io.github.yuuarr.flowcast.ui.theme.Brand
+import io.github.yuuarr.flowcast.ui.theme.FlowcastTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import io.github.yuuarr.flowcast.ui.settings.LockSetting
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -36,9 +41,15 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                if (locked) LockedScreen(::unlock)
-                else FlowcastApp(app) { LockSetting(app.settings, this@MainActivity) }
+            FlowcastTheme {
+                val onboarded by app.settings.onboardingDone.collectAsStateWithLifecycle(initialValue = null)
+                val scope = rememberCoroutineScope()
+                when {
+                    locked -> LockedScreen(::unlock)
+                    onboarded == null -> Surface(Modifier.fillMaxSize()) {}
+                    onboarded == false -> OnboardingScreen { scope.launch { app.settings.setOnboardingDone() } }
+                    else -> FlowcastApp(app) { LockSetting(app.settings, this@MainActivity) }
+                }
             }
         }
     }
@@ -76,9 +87,11 @@ class MainActivity : FragmentActivity() {
 
 @androidx.compose.runtime.Composable
 private fun LockedScreen(onUnlock: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("Flowcast terkunci", style = MaterialTheme.typography.titleLarge)
+    Surface(Modifier.fillMaxSize(), color = Brand.Ink) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("🔒", style = MaterialTheme.typography.displaySmall)
+            Text("Flowcast terkunci", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.padding(vertical = 16.dp))
             Button(onClick = onUnlock) { Text("Buka kunci") }
         }
     }

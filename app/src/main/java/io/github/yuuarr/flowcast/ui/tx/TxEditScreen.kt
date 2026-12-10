@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,8 +51,8 @@ fun TxEditScreen(vm: TxEditViewModel, onDone: () -> Unit) {
     var pickDate by remember { mutableStateOf(false) }
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
 
-    Scaffold(topBar = {
-        TopAppBar(
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+        TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             title = { Text(if (s.isEdit) "Ubah transaksi" else "Catat transaksi") },
             navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
             actions = { if (s.isEdit) IconButton(onClick = vm::delete) { Icon(Icons.Filled.Delete, "Hapus") } },

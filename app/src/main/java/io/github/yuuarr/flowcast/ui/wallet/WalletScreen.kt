@@ -9,12 +9,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import io.github.yuuarr.flowcast.ui.theme.Brand
+import io.github.yuuarr.flowcast.ui.ScreenTitle
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,25 +49,46 @@ fun WalletScreen(vm: WalletViewModel, onTransfer: () -> Unit, modifier: Modifier
     val s by vm.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<WalletDialog?>(null) }
 
-    LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(modifier.statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ScreenTitle("Dompet", "Total ${Rupiah.format(s.items.sumOf { it.balance })}") }
         items(s.items, key = { it.wallet.id }) { item ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(item.wallet.name, style = MaterialTheme.typography.titleMedium)
-                    Text(Rupiah.format(item.balance), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Saldo awal ${Rupiah.format(item.wallet.openingBalance)}", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { dialog = WalletDialog.Adjust(item.wallet, item.balance) }) { Text("Sesuaikan saldo") }
-                        TextButton(onClick = { dialog = WalletDialog.Edit(item.wallet) }) { Text("Ubah") }
+            val dark = s.items.firstOrNull() == item
+            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(),
+                color = if (dark) Brand.Ink else MaterialTheme.colorScheme.surface,
+                contentColor = if (dark) Color.White else MaterialTheme.colorScheme.onSurface) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(Brand.Lime), contentAlignment = Alignment.Center) {
+                            Text(item.wallet.name.take(1).uppercase(), color = Brand.Ink, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(item.wallet.name, style = MaterialTheme.typography.titleMedium)
+                            Text("Saldo awal ${Rupiah.format(item.wallet.openingBalance)}", style = MaterialTheme.typography.bodySmall,
+                                color = LocalContentColor.current.copy(alpha = 0.6f))
+                        }
+                    }
+                    Text(Rupiah.format(item.balance), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(vertical = 12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(onClick = { dialog = WalletDialog.Adjust(item.wallet, item.balance) }, shape = CircleShape,
+                            color = Brand.Lime, contentColor = Brand.Ink) {
+                            Text("Sesuaikan saldo", style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                        Surface(onClick = { dialog = WalletDialog.Edit(item.wallet) }, shape = CircleShape,
+                            color = LocalContentColor.current.copy(alpha = 0.08f)) {
+                            Text("Ubah", style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
                     }
                 }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { dialog = WalletDialog.Add }) { Text("Tambah dompet") }
-                Button(onClick = onTransfer) { Text("Transfer") }
+                Button(onClick = { dialog = WalletDialog.Add }) { Text("+ Tambah dompet") }
+                androidx.compose.material3.OutlinedButton(onClick = onTransfer) { Text("Transfer") }
             }
         }
     }

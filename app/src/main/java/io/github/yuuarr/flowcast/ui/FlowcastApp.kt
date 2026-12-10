@@ -2,14 +2,27 @@ package io.github.yuuarr.flowcast.ui
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import io.github.yuuarr.flowcast.ui.theme.Brand
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,22 +69,17 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
     val repo = app.repository
     val clock = app.clock
 
-    Scaffold(bottomBar = {
-        if (tabs.any { it.route == route }) NavigationBar {
-            tabs.forEach { tab ->
-                NavigationBarItem(
-                    selected = route == tab.route,
-                    onClick = { nav.navigate(tab.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true } },
-                    icon = { Icon(tab.icon, null) }, label = { Text(tab.label) },
-                )
-            }
-        }
+    fun go(r: String) = nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
+        if (tabs.any { it.route == route }) PillNavBar(route, ::go)
     }) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("home") {
                 HomeScreen(viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, clock) } }),
                     onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") },
-                    onAi = { nav.navigate("entry") }, onAsk = { nav.navigate("ask") }, onSummary = { nav.navigate("summary") })
+                    onAi = { nav.navigate("entry") }, onAsk = { nav.navigate("ask") }, onSummary = { nav.navigate("summary") },
+                    onHistory = { go("history") }, onWallets = { go("wallets") })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
@@ -129,6 +137,32 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                 val id = e.arguments!!.getLong("id")
                 TxEditScreen(viewModel(factory = viewModelFactory { initializer { TxEditViewModel(repo, clock, id) } }),
                     onDone = { nav.popBackStack() })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PillNavBar(route: String?, onSelect: (String) -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp, top = 4.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = CircleShape, color = Brand.Ink, shadowElevation = 8.dp) {
+            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tabs.forEach { tab ->
+                    val selected = route == tab.route
+                    Surface(
+                        onClick = { onSelect(tab.route) }, shape = CircleShape,
+                        color = if (selected) Brand.Lime else Color.Transparent,
+                        contentColor = if (selected) Brand.Ink else Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier.semantics { contentDescription = tab.label },
+                    ) {
+                        Row(Modifier.padding(horizontal = if (selected) 16.dp else 13.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(tab.icon, null, Modifier.size(22.dp))
+                            if (selected) Text(tab.label, style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
             }
         }
     }

@@ -26,7 +26,13 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 
 ## Screenshots
 
-Screenshots (with demo data) will be added in [`docs/screenshots/`](docs/screenshots/).
+Rendered from the app's own code with demo data (`ScreenshotTest`):
+
+| Welcome | Home | Report |
+|---|---|---|
+| <img src="docs/screenshots/onboarding.png" width="240"> | <img src="docs/screenshots/home.png" width="240"> | <img src="docs/screenshots/summary.png" width="240"> |
+| **History** | **Wallets** | **Manual entry** |
+| <img src="docs/screenshots/history.png" width="240"> | <img src="docs/screenshots/wallets.png" width="240"> | <img src="docs/screenshots/tx_edit.png" width="240"> |
 
 ## Install
 

@@ -1,0 +1,153 @@
+package io.github.yuuarr.flowcast.screenshots
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.foundation.background
+import io.github.yuuarr.flowcast.core.ai.FakeAiProvider
+import io.github.yuuarr.flowcast.core.model.Tx
+import io.github.yuuarr.flowcast.core.model.TxSource
+import io.github.yuuarr.flowcast.core.model.TxType
+import io.github.yuuarr.flowcast.ui.TestDb
+import io.github.yuuarr.flowcast.ui.home.HomeScreen
+import io.github.yuuarr.flowcast.ui.home.HomeViewModel
+import io.github.yuuarr.flowcast.ui.onboarding.OnboardingScreen
+import io.github.yuuarr.flowcast.ui.summary.SummaryScreen
+import io.github.yuuarr.flowcast.ui.summary.SummaryViewModel
+import io.github.yuuarr.flowcast.ui.theme.FlowcastTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDateTime
+
+/**
+ * Renders key screens with DEMO data to app/build/screenshots/ so the design can be checked
+ * without a phone. Not an assertion test: it only fails if a screen crashes while drawing.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w393dp-h852dp-xhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+    private val t = TestDb()
+
+    @After fun tearDown() = t.close()
+
+    private fun demoData() = runBlocking {
+        t.seed()
+        val tunai = t.wallet("Tunai"); val dana = t.wallet("DANA"); val bank = t.wallet("Bank")
+        t.repo.adjustBalance(bank, 2_450_000, LocalDateTime.of(2026, 7, 1, 8, 0))
+        t.repo.adjustBalance(dana, 350_000, LocalDateTime.of(2026, 7, 1, 8, 0))
+        t.repo.adjustBalance(tunai, 120_000, LocalDateTime.of(2026, 7, 1, 8, 0))
+        suspend fun tx(type: TxType, amount: Long, wallet: Long, cat: String, merchant: String?, at: LocalDateTime) =
+            Tx(0, type, amount, wallet, null, t.category(cat), "", merchant, at, TxSource.MANUAL)
+        val rows = listOf(
+            tx(TxType.EXPENSE, 25_000, dana, "Makan", "Warung Bu Sri", LocalDateTime.of(2026, 12, 9, 9, 30)),
+            tx(TxType.EXPENSE, 18_000, dana, "Minuman & Jajan", "Kedai Kopi", LocalDateTime.of(2026, 12, 8, 16, 0)),
+            tx(TxType.EXPENSE, 12_000, tunai, "Transportasi", "Ojek online", LocalDateTime.of(2026, 12, 8, 7, 40)),
+            tx(TxType.EXPENSE, 100_000, bank, "Pulsa & Internet", "Paket data", LocalDateTime.of(2026, 12, 5, 10, 0)),
+            tx(TxType.INCOME, 1_500_000, bank, "Gaji/Uang Saku", "Uang saku", LocalDateTime.of(2026, 12, 1, 8, 0)),
+        )
+        rows.forEach { t.repo.saveTx(it) }
+        listOf(7 to 900_000L, 8 to 1_100_000L, 9 to 750_000L, 10 to 1_300_000L, 11 to 980_000L).forEach { (m, amount) ->
+            t.repo.saveTx(tx(TxType.EXPENSE, amount, bank, "Belanja", "Belanja bulanan", LocalDateTime.of(2026, m, 10, 12, 0)))
+            t.repo.saveTx(tx(TxType.INCOME, 1_500_000, bank, "Gaji/Uang Saku", "Uang saku", LocalDateTime.of(2026, m, 1, 8, 0)))
+        }
+    }
+
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val dir = File("build/screenshots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun home() {
+        demoData()
+        val vm = HomeViewModel(t.repo, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    HomeScreen(vm, {}, {}, {}, {}, {})
+                }
+            }
+        }
+        compose.waitUntil(10_000) { vm.state.value.recent.size >= 5 }
+        shoot("home")
+    }
+
+    @Test fun summary() {
+        demoData()
+        val vm = SummaryViewModel(t.repo, { FakeAiProvider() }, MutableStateFlow(true), t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { SummaryScreen(vm) {} }
+            }
+        }
+        compose.waitUntil(10_000) { vm.state.value.history.sumOf { it.expense } > 0 }
+        shoot("summary")
+    }
+
+    @Test fun tx_edit_and_nav() {
+        demoData()
+        val vm = io.github.yuuarr.flowcast.ui.tx.TxEditViewModel(t.repo, t.clock, null)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                androidx.compose.material3.Scaffold(bottomBar = { io.github.yuuarr.flowcast.ui.PillNavBar("home") {} }) { p ->
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        io.github.yuuarr.flowcast.ui.tx.TxEditScreen(vm) {}
+                    }
+                }
+            }
+        }
+        compose.waitUntil(10_000) { vm.state.value.wallets.isNotEmpty() }
+        vm.setAmount("25rb")
+        shoot("tx_edit")
+    }
+
+    @Test fun wallets() {
+        demoData()
+        val vm = io.github.yuuarr.flowcast.ui.wallet.WalletViewModel(t.repo, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.wallet.WalletScreen(vm, {})
+                }
+            }
+        }
+        compose.waitUntil(10_000) { vm.state.value.items.size == 3 }
+        shoot("wallets")
+    }
+
+    @Test fun history() {
+        demoData()
+        val vm = io.github.yuuarr.flowcast.ui.history.HistoryViewModel(t.repo, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.history.HistoryScreen(vm, {})
+                }
+            }
+        }
+        compose.waitUntil(10_000) { vm.state.value.items.size >= 5 }
+        shoot("history")
+    }
+
+    @Test fun onboarding() {
+        compose.setContent { FlowcastTheme(dark = false) { OnboardingScreen {} } }
+        shoot("onboarding")
+    }
+}

@@ -10,16 +10,21 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.yuuarr.flowcast.ui.ScreenTitle
+import io.github.yuuarr.flowcast.ui.Panel
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.yuuarr.flowcast.BuildConfig
 
 @Composable
 fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {}) {
-    Column(modifier.verticalScroll(rememberScrollState())) {
-        SettingsItem("Kategori", "Tambah atau ubah nama kategori", onCategories)
-        HorizontalDivider()
-        extra()
+    Column(modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle("Pengaturan")
+        Panel { SettingsItem("Kategori", "Tambah atau ubah nama kategori", onCategories) }
+        Panel { Column { extra() } }
         Text(
             "Flowcast ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · data hanya tersimpan di HP ini",
             Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall,

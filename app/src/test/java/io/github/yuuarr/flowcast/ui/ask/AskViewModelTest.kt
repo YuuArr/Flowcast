@@ -82,4 +82,14 @@ class AskViewModelTest {
         assertEquals(15_000L, s.summary!!.totalExpense)
         assertEquals("Insight AI tidak tersedia", s.insight)
     }
+
+    @Test fun history_has_six_months_with_totals() = runTest {
+        expense(15_000, LocalDateTime.of(2026, 12, 3, 12, 0))
+        expense(40_000, LocalDateTime.of(2026, 10, 3, 12, 0))
+        expense(99_000, LocalDateTime.of(2026, 5, 31, 12, 0)) // 7 months back: outside the chart
+        val vm = SummaryViewModel(t.repo, { fake }, ack, t.clock)
+        val s = vm.state.awaitReal { it.history.size == 6 && it.summary?.totalExpense == 15_000L }
+        assertEquals(java.time.YearMonth.of(2026, 7), s.history.first().month)
+        assertEquals(listOf(0L, 0L, 0L, 40_000L, 0L, 15_000L), s.history.map { it.expense })
+    }
 }

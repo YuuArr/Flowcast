@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.Clock
+import java.time.LocalTime
 import java.time.YearMonth
 
 data class WalletBalance(val id: Long, val name: String, val balance: Long)
@@ -23,7 +24,19 @@ data class HomeState(
     val monthIncome: Long = 0,
     val wallets: List<WalletBalance> = emptyList(),
     val recent: List<TxRow> = emptyList(),
-)
+    val greeting: String = "Halo",
+) {
+    /** Money across all active wallets. */
+    val totalBalance: Long get() = wallets.sumOf { it.balance }
+}
+
+/** "Selamat pagi/siang/sore/malam" for the given hour. */
+fun greetingFor(hour: Int): String = when (hour) {
+    in 4..10 -> "Selamat pagi"
+    in 11..14 -> "Selamat siang"
+    in 15..17 -> "Selamat sore"
+    else -> "Selamat malam"
+}
 
 class HomeViewModel(repo: FlowcastRepository, clock: Clock) : ViewModel() {
     private val month = YearMonth.now(clock)
@@ -37,6 +50,7 @@ class HomeViewModel(repo: FlowcastRepository, clock: Clock) : ViewModel() {
             monthIncome = Ledger.total(txs, TxType.INCOME),
             wallets = wallets.filter { !it.archived }.map { WalletBalance(it.id, it.name, balances[it.id] ?: it.openingBalance) },
             recent = txs.take(10).map { it.toRow(wallets, categories) },
+            greeting = greetingFor(LocalTime.now(clock).hour),
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeState(monthLabel = month.label()))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeState(monthLabel = month.label(), greeting = greetingFor(LocalTime.now(clock).hour)))
 }

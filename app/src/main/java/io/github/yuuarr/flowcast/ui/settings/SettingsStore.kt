@@ -20,6 +20,7 @@ class SettingsStore(private val context: Context) {
     private val geminiModelKey = stringPreferencesKey("gemini_model")
     private val claudeModelKey = stringPreferencesKey("claude_model")
     private val noticeKey = booleanPreferencesKey("ai_notice_ack")
+    private val onboardingKey = booleanPreferencesKey("onboarding_done")
 
     val lockEnabled: Flow<Boolean> = context.settings.data.map { it[lockKey] ?: false }
 
@@ -34,6 +35,9 @@ class SettingsStore(private val context: Context) {
     suspend fun setGeminiModel(model: String) { context.settings.edit { it[geminiModelKey] = model } }
     suspend fun setClaudeModel(model: String) { context.settings.edit { it[claudeModelKey] = model } }
     suspend fun setAiNoticeAck() { context.settings.edit { it[noticeKey] = true } }
+
+    val onboardingDone: Flow<Boolean> = context.settings.data.map { it[onboardingKey] ?: false }
+    suspend fun setOnboardingDone() { context.settings.edit { it[onboardingKey] = true } }
 
     suspend fun setLockEnabled(enabled: Boolean) {
         context.settings.edit { it[lockKey] = enabled }

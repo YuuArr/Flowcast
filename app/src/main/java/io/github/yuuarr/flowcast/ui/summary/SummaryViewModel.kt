@@ -2,7 +2,9 @@ package io.github.yuuarr.flowcast.ui.summary
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.yuuarr.flowcast.core.Ledger
 import io.github.yuuarr.flowcast.core.MonthSummary
+import io.github.yuuarr.flowcast.core.model.TxType
 import io.github.yuuarr.flowcast.core.Summary
 import io.github.yuuarr.flowcast.core.ai.AiProvider
 import io.github.yuuarr.flowcast.data.FlowcastRepository
@@ -20,9 +22,14 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.YearMonth
 
+/** One month in the six-month chart. */
+data class MonthBar(val month: YearMonth, val expense: Long, val income: Long)
+
 data class SummaryState(
     val month: YearMonth,
     val summary: MonthSummary? = null,
+    /** The six months ending at [month], oldest first. */
+    val history: List<MonthBar> = emptyList(),
     val insight: String? = null,
     val insightBusy: Boolean = false,
 )
@@ -40,12 +47,18 @@ class SummaryViewModel(
 
     val state: StateFlow<SummaryState> = combine(
         month.flatMapLatest { m ->
-            combine(repo.transactions(m), repo.transactions(m.minusMonths(1)), repo.categories()) { cur, prev, cats ->
-                m to Summary.summarize(m, cur, prev, cats)
+            combine(repo.transactions(m.minusMonths(5), m), repo.categories()) { rows, cats ->
+                val byMonth = rows.groupBy { YearMonth.from(it.occurredAt) }
+                val history = (5 downTo 0).map { back ->
+                    val ym = m.minusMonths(back.toLong())
+                    val txs = byMonth[ym].orEmpty()
+                    MonthBar(ym, Ledger.total(txs, TxType.EXPENSE), Ledger.total(txs, TxType.INCOME))
+                }
+                Triple(m, Summary.summarize(m, byMonth[m].orEmpty(), byMonth[m.minusMonths(1)].orEmpty(), cats), history)
             }
         },
         insight,
-    ) { (m, summary), (text, busy) -> SummaryState(m, summary, text, busy) }
+    ) { (m, summary, history), (text, busy) -> SummaryState(m, summary, history, text, busy) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SummaryState(YearMonth.now(clock)))
 
     fun setMonth(m: YearMonth) {

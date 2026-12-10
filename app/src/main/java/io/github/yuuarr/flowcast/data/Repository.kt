@@ -29,6 +29,11 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
         return db.transactions().observeBetween(start.toString(), end.toString()).map { list -> list.map { it.toModel() } }
     }
 
+    /** Live rows from the first day of [from] through the end of [to]. */
+    fun transactions(from: YearMonth, to: YearMonth): Flow<List<Tx>> =
+        db.transactions().observeBetween(from.atDay(1).atStartOfDay().toString(), to.plusMonths(1).atDay(1).atStartOfDay().toString())
+            .map { list -> list.map { it.toModel() } }
+
     /** Rows with start <= occurredAt < end. */
     suspend fun transactionsBetween(start: LocalDateTime, end: LocalDateTime): List<Tx> =
         db.transactions().observeBetween(start.toString(), end.toString()).first().map { it.toModel() }

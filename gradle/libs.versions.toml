@@ -19,6 +19,8 @@ robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 
 [libraries]
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }

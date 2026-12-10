@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New look: lime and ink colour theme, black balance card, round quick actions, floating pill navigation,
+  welcome screen, report with a six-month income/expense chart, category emoji icons.
+
 ## v1.0 — 2026-12
 
 First usable version.

@@ -12,15 +12,19 @@ import java.util.Locale
 private val indonesian: Locale = Locale.forLanguageTag("id-ID")
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", indonesian)
 private val dateTimeFormat = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", indonesian)
+private val shortFormat = DateTimeFormatter.ofPattern("d MMM, HH:mm", indonesian)
 
 fun YearMonth.label(): String = format(monthFormat).replaceFirstChar { it.titlecase(indonesian) }
 fun LocalDateTime.label(): String = format(dateTimeFormat)
+/** "9 Des, 09:30" for list rows. */
+fun LocalDateTime.shortLabel(): String = format(shortFormat)
 
 /** A transaction with the names the screens show. */
 data class TxRow(
     val tx: Tx,
     val title: String,
     val subtitle: String,
+    val categoryName: String? = null,
 ) {
     val id get() = tx.id
     val amount get() = tx.amount
@@ -36,6 +40,6 @@ fun Tx.toRow(wallets: List<Wallet>, categories: List<Category>): TxRow {
         else -> categories.firstOrNull { it.id == categoryId }?.name ?: "Tanpa kategori"
     }
     val category = categories.firstOrNull { it.id == categoryId }?.name
-    val subtitle = listOfNotNull(category.takeIf { type != TxType.TRANSFER }, wallet, occurredAt.label()).joinToString(" · ")
-    return TxRow(this, title, subtitle)
+    val subtitle = listOfNotNull(category.takeIf { type != TxType.TRANSFER }, wallet, occurredAt.shortLabel()).joinToString(" · ")
+    return TxRow(this, title, subtitle, category)
 }
