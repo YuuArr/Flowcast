@@ -27,6 +27,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,10 +79,13 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
     }) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("home") {
+                val name by app.settings.userName.collectAsStateWithLifecycle("")
+                val scope = rememberCoroutineScope()
                 HomeScreen(viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, clock) } }),
                     onAdd = { nav.navigate("tx/new?type=EXPENSE") }, onOpenTx = { nav.navigate("tx/$it") },
                     onAi = { nav.navigate("entry") }, onAsk = { nav.navigate("ask") }, onSummary = { nav.navigate("summary") },
-                    onHistory = { go("history") }, onWallets = { go("wallets") })
+                    onHistory = { go("history") }, onWallets = { go("wallets") },
+                    userName = name, onRename = { scope.launch { app.settings.setUserName(it) } })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
@@ -91,6 +97,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             }
             composable("settings") {
                 SettingsScreen(onCategories = { nav.navigate("categories") }) {
+                    io.github.yuuarr.flowcast.ui.settings.ProfileSection(app.settings)
                     io.github.yuuarr.flowcast.ui.settings.AiSection(app.settings, app.vault, app.http)
                     io.github.yuuarr.flowcast.ui.settings.DataSection(repo, clock)
                     settingsExtra()

@@ -22,7 +22,7 @@ class FlowcastApplication : Application() {
     val settings by lazy { SettingsStore(this) }
     val vault by lazy { KeyVault(this) }
     val http: OkHttpClient by lazy {
-        OkHttpClient.Builder().connectTimeout(Duration.ofSeconds(20)).readTimeout(Duration.ofSeconds(120)).build()
+        OkHttpClient.Builder().connectTimeout(Duration.ofSeconds(20)).readTimeout(Duration.ofSeconds(60)).build()
     }
     val ai by lazy { AiFactory(settings, vault, http) }
 

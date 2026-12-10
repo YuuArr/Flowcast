@@ -44,14 +44,15 @@ const val AI_PRIVACY_NOTICE =
 fun EntryScreen(vm: EntryViewModel, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-        TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),title = { Text("Catat dengan AI") },
+        TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),title = { Text("Tambah cepat") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } })
     }) { padding ->
         Column(
             Modifier.padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            QuickInputBar(s.text, s.image, s.busy, vm::setText, vm::setImage, vm::submit, vm::showError)
+            QuickInputBar(s.text, s.image, s.busy, vm::setText, vm::setImage, vm::submit, vm::showError, vm::cancel,
+                autoFocus = s.drafts.isEmpty() && s.image == null)
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (s.savedCount > 0) Text("${s.savedCount} transaksi tersimpan.", color = MaterialTheme.colorScheme.primary)
 

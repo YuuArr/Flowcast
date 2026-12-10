@@ -36,10 +36,10 @@ internal suspend fun geminiCall(client: OkHttpClient, request: Request, apiKey: 
     val response: Response = try {
         client.newCall(request).execute()
     } catch (e: IOException) {
-        throw AiError.Network
+        throw ioError(e)
     }
     response.use { r ->
-        val text = try { r.body?.string().orEmpty() } catch (e: IOException) { throw AiError.Network }
+        val text = try { r.body?.string().orEmpty() } catch (e: IOException) { throw ioError(e) }
         when {
             r.code == 429 -> throw AiError.RateLimited
             r.code == 401 || r.code == 403 -> throw AiError.Unauthorized
@@ -51,3 +51,7 @@ internal suspend fun geminiCall(client: OkHttpClient, request: Request, apiKey: 
 }
 
 internal fun JsonObject.obj(key: String) = this[key] as? JsonObject
+
+/** A slow answer is not a missing connection: tell the two apart so the message points at the right fix. */
+internal fun ioError(e: Throwable): AiError =
+    if (generateSequence(e) { it.cause }.any { it is java.io.InterruptedIOException }) AiError.Timeout else AiError.Network

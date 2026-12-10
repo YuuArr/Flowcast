@@ -45,6 +45,7 @@ sealed class AiError(message: String) : Exception(message) {
     data object RateLimited : AiError("Batas pemakaian AI tercapai, coba lagi sebentar.")
     data object Unauthorized : AiError("API key ditolak. Periksa API key di Pengaturan → AI.")
     data object Network : AiError("Tidak ada koneksi internet. Coba lagi sebentar.")
+    data object Timeout : AiError("AI terlalu lama menjawab. Coba lagi, atau pilih model yang lebih cepat di Pengaturan → AI.")
     data object Refused : AiError("AI menolak permintaan ini. Coba tulis ulang dengan kata lain.")
     data object NoKey : AiError("Belum ada API key. Isi dulu di Pengaturan → AI.")
     data class BadResponse(val detail: String) : AiError("Jawaban AI tidak bisa dibaca, coba lagi sebentar.")

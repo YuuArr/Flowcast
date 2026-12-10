@@ -8,12 +8,15 @@ import io.github.yuuarr.flowcast.core.ai.AiError
 import io.github.yuuarr.flowcast.core.ai.AiInput
 import io.github.yuuarr.flowcast.core.ai.AiProvider
 import io.github.yuuarr.flowcast.core.ai.DraftTx
+import io.github.yuuarr.flowcast.core.ai.QuickParse
 import io.github.yuuarr.flowcast.core.model.Category
 import io.github.yuuarr.flowcast.core.model.Tx
 import io.github.yuuarr.flowcast.core.model.TxSource
 import io.github.yuuarr.flowcast.core.model.TxType
 import io.github.yuuarr.flowcast.core.model.Wallet
 import io.github.yuuarr.flowcast.data.FlowcastRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +62,8 @@ data class EntryState(
 }
 
 /**
- * Text or photo → AI drafts → user review → save. Nothing is saved without [saveAll];
+ * Short typed notes ("makan 5k") are read on the phone by [QuickParse]; anything else, and every
+ * photo, goes to the AI. Text or photo → drafts → user review → save. Nothing is saved without [saveAll];
  * on any AI error the user's text and photo stay in place.
  */
 class EntryViewModel(
@@ -72,6 +76,7 @@ class EntryViewModel(
     private val _state = MutableStateFlow(EntryState())
     val state: StateFlow<EntryState> = _state
     private var source = TxSource.AI_TEXT
+    private var job: Job? = null
 
     fun setText(text: String) = _state.update { it.copy(text = text, error = null, savedCount = 0) }
     fun setImage(jpeg: ByteArray?) = _state.update { it.copy(image = jpeg, error = null, savedCount = 0) }
@@ -83,6 +88,36 @@ class EntryViewModel(
         viewModelScope.launch { ackNotice(); submit() }
     }
 
+    /** Stops a slow AI call; the text and photo stay so the user can try again. */
+    fun cancel() {
+        job?.cancel()
+        _state.update { it.copy(busy = false) }
+    }
+
+    private suspend fun context(): Triple<AiContext, List<Wallet>, List<Category>> {
+        val wallets = repo.wallets().first().filter { !it.archived }
+        val categories = repo.categories().first().filter { !it.internal }
+        val ctx = AiContext(
+            today = LocalDate.now(clock),
+            categories = categories.map { it.name }.distinct(),
+            wallets = wallets.map { it.name },
+            categoryNames = categories.associate { it.id to it.name },
+            walletNames = wallets.associate { it.id to it.name },
+            rules = repo.rules(),
+        )
+        return Triple(ctx, wallets, categories)
+    }
+
+    private fun show(drafts: List<DraftTx>, ctx: AiContext, wallets: List<Wallet>, categories: List<Category>) {
+        val edits = drafts.map { it.toEdit(wallets, categories, ctx.today) }
+        _state.update {
+            it.copy(
+                busy = false, drafts = edits, wallets = wallets, categories = categories,
+                error = if (edits.isEmpty()) "AI tidak menemukan transaksi. Coba tulis lebih jelas." else null,
+            )
+        }
+    }
+
     fun submit() {
         val s = _state.value
         if (s.busy) return
@@ -91,32 +126,26 @@ class EntryViewModel(
             return
         }
         _state.update { it.copy(busy = true, error = null, savedCount = 0) }
-        viewModelScope.launch {
-            if (!noticeAck.first()) {
-                _state.update { it.copy(busy = false, needsNotice = true) }
-                return@launch
-            }
+        job = viewModelScope.launch {
             try {
-                val wallets = repo.wallets().first().filter { !it.archived }
-                val categories = repo.categories().first().filter { !it.internal }
-                val ctx = AiContext(
-                    today = LocalDate.now(clock),
-                    categories = categories.map { it.name }.distinct(),
-                    wallets = wallets.map { it.name },
-                    categoryNames = categories.associate { it.id to it.name },
-                    walletNames = wallets.associate { it.id to it.name },
-                    rules = repo.rules(),
-                )
+                val (ctx, wallets, categories) = context()
                 val image = s.image
+                // Typed notes the phone can read need no AI, no network and no privacy notice.
+                val local = if (image == null) QuickParse.parse(s.text, ctx) else null
+                if (local != null) {
+                    source = TxSource.MANUAL
+                    show(local, ctx, wallets, categories)
+                    return@launch
+                }
+                if (!noticeAck.first()) {
+                    _state.update { it.copy(busy = false, needsNotice = true) }
+                    return@launch
+                }
                 source = if (image != null) TxSource.AI_PHOTO else TxSource.AI_TEXT
                 val input = if (image != null) AiInput.Image(image, s.text.ifBlank { null }) else AiInput.Text(s.text)
-                val drafts = provider().extract(input, ctx).map { it.toEdit(wallets, categories, ctx.today) }
-                _state.update {
-                    it.copy(
-                        busy = false, drafts = drafts, wallets = wallets, categories = categories,
-                        error = if (drafts.isEmpty()) "AI tidak menemukan transaksi. Coba tulis lebih jelas." else null,
-                    )
-                }
+                show(provider().extract(input, ctx), ctx, wallets, categories)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: AiError) {
                 _state.update { it.copy(busy = false, error = e.message) }
             } catch (e: Exception) {

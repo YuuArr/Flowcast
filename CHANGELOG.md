@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Quick add replaces "Foto/AI" on Home: short notes like "beli makan 5k" or "parkir 7k pakai dana" are read on the
+  phone with no AI call and no internet; photos and harder sentences still go to the AI. Example chips on the screen.
+- AI photo reading is faster (Gemini thinking turned off for reading, with a fallback for models that need it).
+- A slow AI answer now says "AI terlalu lama menjawab" instead of the wrong "Tidak ada koneksi internet";
+  shorter wait (60 s), a proper small spinner and a "Batal" button.
+- Your nickname: asked on the welcome screen, editable from the Home avatar or Settings → Profil; the avatar shows
+  its first letter and Home says "Halo, <nama>".
 - New look: lime and ink colour theme, black balance card, round quick actions, floating pill navigation,
   welcome screen, report with a six-month income/expense chart, category emoji icons.
 

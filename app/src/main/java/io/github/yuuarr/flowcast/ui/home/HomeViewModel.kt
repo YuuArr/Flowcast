@@ -54,3 +54,12 @@ class HomeViewModel(repo: FlowcastRepository, clock: Clock) : ViewModel() {
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeState(monthLabel = month.label(), greeting = greetingFor(LocalTime.now(clock).hour)))
 }
+
+/** The avatar letter: the name's first letter, or "" when the name has none. */
+fun initialOf(name: String): String = name.trim().firstOrNull { it.isLetter() }?.uppercase().orEmpty()
+
+/** "Halo, Yudis 👋" once the user gave a name, otherwise a plain welcome. */
+fun welcomeFor(name: String): String = name.trim().let { if (it.isEmpty()) "Selamat datang 👋" else "Halo, $it 👋" }
+
+/** A name as stored: one line, trimmed, at most 20 characters. */
+fun cleanName(name: String): String = name.replace(Regex("""\s+"""), " ").trim().take(20)

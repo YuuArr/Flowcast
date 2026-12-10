@@ -24,6 +24,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yuuarr.flowcast.ui.theme.Brand
 
-/** First-launch welcome on the brand lime. [onStart] marks it as seen. */
+/** First-launch welcome on the brand lime. [onStart] gets the optional nickname and marks it as seen. */
 @Composable
-fun OnboardingScreen(onStart: () -> Unit) {
+fun OnboardingScreen(onStart: (name: String) -> Unit) {
+    var name by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize().background(Brand.Lime).safeDrawingPadding()) {
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -62,12 +69,21 @@ fun OnboardingScreen(onStart: () -> Unit) {
                 "Ketik seperti chat atau foto struk, AI yang merapikan. Data tetap di HP kamu.",
                 color = Brand.Ink.copy(alpha = 0.7f), modifier = Modifier.padding(top = 12.dp),
             )
-            Spacer(Modifier.height(28.dp))
+            OutlinedTextField(
+                name, { name = it.take(20) }, Modifier.fillMaxWidth().padding(top = 16.dp), singleLine = true,
+                label = { Text("Nama panggilan (opsional)") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Brand.Ink, unfocusedTextColor = Brand.Ink,
+                    focusedBorderColor = Brand.Ink, unfocusedBorderColor = Brand.Ink.copy(alpha = 0.5f),
+                    focusedLabelColor = Brand.Ink, unfocusedLabelColor = Brand.Ink.copy(alpha = 0.7f), cursorColor = Brand.Ink,
+                ),
+            )
+            Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onStart) { Text("Lewati", color = Brand.Ink) }
+                TextButton(onClick = { onStart("") }) { Text("Lewati", color = Brand.Ink) }
                 Spacer(Modifier.weight(1f))
                 Text("Mulai", color = Brand.Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
-                Surface(onClick = onStart, shape = CircleShape, color = Brand.Ink, modifier = Modifier.size(64.dp)) {
+                Surface(onClick = { onStart(name) }, shape = CircleShape, color = Brand.Ink, modifier = Modifier.size(64.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, "Mulai", tint = Color.White,
                             modifier = Modifier.rotate(-45f))

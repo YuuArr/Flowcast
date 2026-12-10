@@ -47,7 +47,9 @@ class MainActivity : FragmentActivity() {
                 when {
                     locked -> LockedScreen(::unlock)
                     onboarded == null -> Surface(Modifier.fillMaxSize()) {}
-                    onboarded == false -> OnboardingScreen { scope.launch { app.settings.setOnboardingDone() } }
+                    onboarded == false -> OnboardingScreen { name ->
+                        scope.launch { if (name.isNotBlank()) app.settings.setUserName(name); app.settings.setOnboardingDone() }
+                    }
                     else -> FlowcastApp(app) { LockSetting(app.settings, this@MainActivity) }
                 }
             }

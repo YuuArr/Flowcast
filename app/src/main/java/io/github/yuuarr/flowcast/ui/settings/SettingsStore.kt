@@ -21,6 +21,7 @@ class SettingsStore(private val context: Context) {
     private val claudeModelKey = stringPreferencesKey("claude_model")
     private val noticeKey = booleanPreferencesKey("ai_notice_ack")
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
+    private val nameKey = stringPreferencesKey("user_name")
 
     val lockEnabled: Flow<Boolean> = context.settings.data.map { it[lockKey] ?: false }
 
@@ -38,6 +39,12 @@ class SettingsStore(private val context: Context) {
 
     val onboardingDone: Flow<Boolean> = context.settings.data.map { it[onboardingKey] ?: false }
     suspend fun setOnboardingDone() { context.settings.edit { it[onboardingKey] = true } }
+
+    /** The nickname shown on Home; stays on the phone. Empty when the user skipped it. */
+    val userName: Flow<String> = context.settings.data.map { it[nameKey].orEmpty() }
+    suspend fun setUserName(name: String) {
+        context.settings.edit { it[nameKey] = io.github.yuuarr.flowcast.ui.home.cleanName(name) }
+    }
 
     suspend fun setLockEnabled(enabled: Boolean) {
         context.settings.edit { it[lockKey] = enabled }

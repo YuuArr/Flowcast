@@ -15,6 +15,7 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 |---|---|
 | **Fast manual entry** | Indonesian amounts: `15000`, `15.000`, `15rb`, `1,5jt`, `goceng`, `ceban` |
 | **AI entry from text** | Free text with several transactions in one message; drafts to review |
+| **Quick add, offline** | "makan 5k, parkir 7k pakai dana" is read on the phone without the AI; harder sentences go to the AI |
 | **AI entry from photos** | Receipts and e-wallet screenshots (DANA), from the gallery or the camera |
 | **Learns your categories** | Correct a merchant's category once; next time it is applied automatically |
 | **Ask AI** | "Pengeluaran terbesarku untuk apa?" over this week, this month or last month |
@@ -33,6 +34,8 @@ Rendered from the app's own code with demo data (`ScreenshotTest`):
 | <img src="docs/screenshots/onboarding.png" width="240"> | <img src="docs/screenshots/home.png" width="240"> | <img src="docs/screenshots/summary.png" width="240"> |
 | **History** | **Wallets** | **Manual entry** |
 | <img src="docs/screenshots/history.png" width="240"> | <img src="docs/screenshots/wallets.png" width="240"> | <img src="docs/screenshots/tx_edit.png" width="240"> |
+| **Quick add** | **Quick add: read on the phone** | |
+| <img src="docs/screenshots/entry_empty.png" width="240"> | <img src="docs/screenshots/entry_quick.png" width="240"> | |
 
 ## Install
 

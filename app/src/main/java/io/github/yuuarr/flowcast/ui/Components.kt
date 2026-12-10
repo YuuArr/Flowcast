@@ -137,6 +137,7 @@ fun CircleAction(label: String, icon: ImageVector, onClick: () -> Unit, highligh
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(icon, null, Modifier.size(22.dp))
             Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 12.sp,
                 modifier = Modifier.padding(top = 4.dp))
         }
     }

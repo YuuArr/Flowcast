@@ -94,7 +94,7 @@ class ClaudeProvider(
         } catch (e: PermissionDeniedException) {
             throw AiError.Unauthorized
         } catch (e: AnthropicIoException) {
-            throw AiError.Network
+            throw ioError(e)
         } catch (e: AnthropicServiceException) {
             throw AiError.BadResponse("HTTP ${e.statusCode()}")
         }

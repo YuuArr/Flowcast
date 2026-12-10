@@ -44,7 +44,15 @@ class GeminiProvider(
                 }
             }
         }
-        return Drafts.fromJson(generate(parts, json = true), ctx, ctx.rules, ctx.categoryNames)
+        // Thinking makes a receipt take minutes on some models; reading one needs none. Models that
+        // cannot turn it off answer 400, and then we ask again with the model's default.
+        val text = try {
+            generate(parts, json = true, thinking = false)
+        } catch (e: AiError.BadResponse) {
+            if (!e.detail.startsWith("HTTP 400") || !e.detail.contains("thinking", ignoreCase = true)) throw e
+            generate(parts, json = true, thinking = null)
+        }
+        return Drafts.fromJson(text, ctx, ctx.rules, ctx.categoryNames)
     }
 
     override suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String =
@@ -53,12 +61,14 @@ class GeminiProvider(
     override suspend fun insight(summary: MonthSummary): String =
         generate(buildJsonArray { add(textPart(Prompts.insight(summary))) }, json = false)
 
-    private suspend fun generate(parts: JsonArray, json: Boolean): String {
+    /** [thinking] false asks for no thinking; null leaves the model's default. */
+    private suspend fun generate(parts: JsonArray, json: Boolean, thinking: Boolean? = null): String {
         val body = buildJsonObject {
             putJsonArray("contents") { add(buildJsonObject { put("role", "user"); put("parts", parts) }) }
             if (json) putJsonObject("generationConfig") {
                 put("responseMimeType", "application/json")
                 put("responseSchema", Prompts.geminiSchema)
+                if (thinking == false) putJsonObject("thinkingConfig") { put("thinkingBudget", 0) }
             }
         }
         val url = baseUrl.newBuilder().addPathSegments("v1beta/models").addPathSegment("$model:generateContent").build()

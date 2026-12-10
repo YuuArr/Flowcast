@@ -23,6 +23,9 @@ import io.github.yuuarr.flowcast.ui.summary.SummaryViewModel
 import io.github.yuuarr.flowcast.ui.theme.FlowcastTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assume
 import org.junit.Before
@@ -49,7 +52,11 @@ class ScreenshotTest {
     @Before fun onlyOnRequest() =
         Assume.assumeTrue("run with -Pscreenshots", System.getProperty("flowcast.screenshots") == "true")
 
-    @After fun tearDown() = t.close()
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Before fun mainDispatcher() = Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @After fun tearDown() { t.close(); Dispatchers.resetMain() }
 
     private fun demoData() = runBlocking {
         t.seed()
@@ -86,13 +93,32 @@ class ScreenshotTest {
         compose.setContent {
             FlowcastTheme(dark = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    HomeScreen(vm, {}, {}, {}, {}, {})
+                    HomeScreen(vm, {}, {}, {}, {}, {}, userName = "Rina")
                 }
             }
         }
         compose.waitUntil(60_000) { vm.state.value.recent.size >= 5 }
         shoot("home")
     }
+
+    private fun entry(name: String, setup: (io.github.yuuarr.flowcast.ui.entry.EntryViewModel) -> Unit, ready: (io.github.yuuarr.flowcast.ui.entry.EntryState) -> Boolean) {
+        runBlocking { t.seed() }
+        val slow = object : io.github.yuuarr.flowcast.core.ai.AiProvider by FakeAiProvider() {
+            override suspend fun extract(input: io.github.yuuarr.flowcast.core.ai.AiInput, ctx: io.github.yuuarr.flowcast.core.ai.AiContext) =
+                kotlinx.coroutines.awaitCancellation()
+        }
+        val vm = io.github.yuuarr.flowcast.ui.entry.EntryViewModel(t.repo, { slow }, MutableStateFlow(true), {}, t.clock)
+        compose.setContent { FlowcastTheme(dark = false) { io.github.yuuarr.flowcast.ui.entry.EntryScreen(vm) {} } }
+        compose.runOnIdle { setup(vm) }
+        compose.waitUntil(60_000) { ready(vm.state.value) }
+        shoot(name)
+    }
+
+    @Test fun entry_empty() = entry("entry_empty", {}, { true })
+
+    @Test fun entry_quick() = entry("entry_quick", { it.setText("beli makan 5k, parkir 7k pakai dana"); it.submit() }, { it.drafts.size == 2 })
+
+    @Test fun entry_busy() = entry("entry_busy", { it.setText("struk belanja"); it.setImage(ByteArray(0)); it.submit() }, { it.busy })
 
     @Test fun summary() {
         demoData()

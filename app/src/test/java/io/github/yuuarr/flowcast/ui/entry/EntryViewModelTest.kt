@@ -100,13 +100,44 @@ class EntryViewModelTest {
         noticeAck.value = false
         fake.drafts = listOf(draft(5_000, "Lainnya"))
         val vm = vm()
-        vm.setText("parkir goceng")
+        vm.setText("parkir tadi pagi")
         vm.submit()
-        assertTrue(vm.state.value.needsNotice)
+        vm.state.awaitReal { it.needsNotice }
         assertTrue(fake.extractInputs.isEmpty())
         vm.acceptNotice()
         vm.state.awaitReal { it.drafts.size == 1 }
         assertFalse(vm.state.value.needsNotice)
         assertTrue(noticeAck.value)
+    }
+
+    @Test fun quick_text_is_read_on_the_phone_without_ai() = runTest {
+        noticeAck.value = false
+        val vm = vm()
+        vm.setText("beli makan 5k, parkir 7k pakai dana")
+        vm.submit()
+        val s = vm.state.awaitReal { it.drafts.size == 2 }
+        assertTrue(fake.extractInputs.isEmpty())
+        assertFalse(s.needsNotice)
+        assertEquals(listOf(t.category("Makan"), t.category("Transportasi")), s.drafts.map { it.categoryId })
+        assertEquals(t.wallet("DANA"), s.drafts[1].walletId)
+        assertTrue(s.canSave)
+        vm.saveAll()
+        vm.state.awaitReal { it.savedCount == 2 }
+        assertTrue(t.repo.allTransactions().all { it.source == TxSource.MANUAL })
+    }
+
+    @Test fun cancel_stops_a_slow_ai_call_and_keeps_the_input() = runTest {
+        val slow = object : io.github.yuuarr.flowcast.core.ai.AiProvider by fake {
+            override suspend fun extract(input: AiInput, ctx: io.github.yuuarr.flowcast.core.ai.AiContext): List<DraftTx> =
+                kotlinx.coroutines.awaitCancellation()
+        }
+        val vm = EntryViewModel(t.repo, { slow }, noticeAck, {}, t.clock)
+        vm.setImage(byteArrayOf(9))
+        vm.submit()
+        vm.state.awaitReal { it.busy }
+        vm.cancel()
+        val s = vm.state.awaitReal { !it.busy }
+        assertEquals(null, s.error)
+        assertTrue(s.image != null)
     }
 }

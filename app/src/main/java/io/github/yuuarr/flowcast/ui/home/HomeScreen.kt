@@ -24,15 +24,21 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,19 +62,22 @@ private val walletColors = listOf(Brand.Lime, Color(0xFFBFE3FF), Color(0xFFFFD6A
 fun HomeScreen(
     vm: HomeViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> Unit, onAi: () -> Unit, onAsk: () -> Unit,
     onSummary: () -> Unit, onHistory: () -> Unit = {}, onWallets: () -> Unit = {}, modifier: Modifier = Modifier,
+    userName: String = "", onRename: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    var editingName by remember { mutableStateOf(false) }
+    if (editingName) NameDialog(userName, onDismiss = { editingName = false }) { onRename(it); editingName = false }
     LazyColumn(
         modifier.fillMaxWidth().statusBarsPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Header(state.greeting, onAsk) }
+        item { Header(state.greeting, userName, { editingName = true }, onAsk) }
         item { BalanceCard(state, onAdd, onSummary) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CircleAction("Catat", Icons.Filled.Edit, onAdd)
-                CircleAction("Foto/AI", Icons.Filled.Star, onAi, highlight = true)
+                CircleAction("Tambah\ncepat", Icons.Filled.Add, onAi, highlight = true)
                 CircleAction("Tanya", Icons.Filled.Search, onAsk)
                 CircleAction("Laporan", Icons.Filled.DateRange, onSummary)
             }
@@ -99,7 +108,7 @@ fun HomeScreen(
                 Column(Modifier.padding(bottom = 8.dp)) {
                     SectionHeader("Aktivitas terbaru", "Lihat semua", onHistory)
                     if (state.recent.isEmpty()) Text(
-                        "Belum ada transaksi bulan ini. Tekan \"Catat\" atau \"Foto/AI\" untuk mulai.",
+                        "Belum ada transaksi bulan ini. Tekan \"Tambah cepat\" lalu ketik misalnya \"makan 15rb\".",
                         Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     state.recent.forEachIndexed { i, row ->
@@ -114,15 +123,19 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(greeting: String, onAsk: () -> Unit) {
+private fun Header(greeting: String, name: String, onAvatar: () -> Unit, onAsk: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).clip(CircleShape).background(Brand.Ink), contentAlignment = Alignment.Center) {
-            Text("F", color = Brand.Lime, fontWeight = FontWeight.Black, fontSize = 22.sp)
+        val initial = initialOf(name)
+        Surface(onClick = onAvatar, shape = CircleShape, color = Brand.Ink, modifier = Modifier.size(46.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                if (initial.isEmpty()) Icon(Icons.Filled.Person, "Isi nama", tint = Brand.Lime)
+                else Text(initial, color = Brand.Lime, fontWeight = FontWeight.Black, fontSize = 22.sp)
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Selamat datang 👋", style = MaterialTheme.typography.titleLarge)
+            Text(welcomeFor(name), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         CircleIconButton(Icons.Filled.Send, "Tanya AI", onAsk)
     }
@@ -164,4 +177,20 @@ private fun BalanceCard(state: HomeState, onAdd: () -> Unit, onSummary: () -> Un
             }
         }
     }
+}
+
+/** Asks for the nickname shown on Home. */
+@Composable
+fun NameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nama panggilan") },
+        text = {
+            OutlinedTextField(text, { text = it.take(20) }, singleLine = true, placeholder = { Text("mis. Yudis") },
+                supportingText = { Text("Hanya disimpan di HP ini.") })
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Simpan") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
 }

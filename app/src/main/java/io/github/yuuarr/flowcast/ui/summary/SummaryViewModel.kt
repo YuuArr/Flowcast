@@ -74,7 +74,7 @@ class SummaryViewModel(
             val summary = state.first { it.summary != null && it.month == m }.summary!!
             val text = when {
                 summary.totalExpense == 0L -> "Belum ada pengeluaran bulan ini."
-                !noticeAck.first() -> "Setujui pemberitahuan AI dulu di menu \"Catat dengan AI\"."
+                !noticeAck.first() -> "Setujui pemberitahuan AI dulu di menu \"Tambah cepat\" saat memakai AI."
                 else -> runCatching { provider().insight(summary) }.getOrElse { "Insight AI tidak tersedia" }
             }
             insight.value = text to false

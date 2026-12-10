@@ -70,6 +70,31 @@ class GeminiProviderTest {
         assertThrows(AiError.Network::class.java) { runBlocking { provider.extract(AiInput.Text("x"), ctx) } }
     }
 
+    @Test fun read_timeout_maps_to_Timeout_not_Network() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val slow = OkHttpClient.Builder().readTimeout(300, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        val p = GeminiProvider(key, "gemini-test", server.url("/"), slow)
+        assertThrows(AiError.Timeout::class.java) { runBlocking { p.extract(AiInput.Text("x"), ctx) } }
+    }
+
+    @Test fun extract_turns_thinking_off_answer_does_not() = runBlocking {
+        server.enqueue(candidate(okDraft))
+        provider.extract(AiInput.Text("makan 15rb"), ctx)
+        val gen = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["generationConfig"]!!.jsonObject
+        assertEquals("0", gen["thinkingConfig"]!!.jsonObject["thinkingBudget"]!!.jsonPrimitive.content)
+        server.enqueue(candidate("ok"))
+        provider.answer("?", "Bulan ini", emptyList(), ctx)
+        assertFalse(server.takeRequest().body.readUtf8().contains("thinking"))
+    }
+
+    @Test fun retries_without_thinking_when_model_rejects_it() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"code":400,"message":"Budget 0 is invalid. This model only works in thinking mode.","status":"INVALID_ARGUMENT"}}"""))
+        server.enqueue(candidate(okDraft))
+        assertEquals(15_000L, provider.extract(AiInput.Text("makan 15rb"), ctx).single().amount)
+        server.takeRequest()
+        assertFalse(server.takeRequest().body.readUtf8().contains("thinkingConfig"))
+    }
+
     @Test fun parses_candidate_text_json() = runBlocking {
         server.enqueue(candidate(okDraft))
         val d = provider.extract(AiInput.Text("makan nasi 15rb pakai dana"), ctx).single()
