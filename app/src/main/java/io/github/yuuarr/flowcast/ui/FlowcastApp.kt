@@ -30,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import io.github.yuuarr.flowcast.ui.plan.brief
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -78,9 +80,17 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
     // One planning model for Home, Rencana and the simulator, so they always show the same numbers.
     val plan: io.github.yuuarr.flowcast.ui.plan.PlanViewModel = viewModel(factory = viewModelFactory {
         initializer {
-            io.github.yuuarr.flowcast.ui.plan.PlanViewModel(repo, app.settings.payday, { app.settings.setPayday(it) }, clock)
+            io.github.yuuarr.flowcast.ui.plan.PlanViewModel(repo, app.settings.payday, { app.settings.setPayday(it) }, clock,
+                { app.ai.current() }, app.settings.aiNoticeAck)
         }
     })
+
+    // The plan as text for Ask AI and the monthly insight, unless the user turned that off.
+    val planText: suspend () -> String? = {
+        if (!app.settings.sharePlanAi.first()) null
+        else io.github.yuuarr.flowcast.ui.plan.loadPlan(repo, app.settings.payday.first(), java.time.LocalDate.now(clock))
+            .brief().text()
+    }
 
     // Widget, notification or "Bagikan ke Flowcast": open the asked screen once.
     val request by app.launch.collectAsStateWithLifecycle()
@@ -155,7 +165,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                 io.github.yuuarr.flowcast.ui.ask.AskScreen(viewModel(factory = viewModelFactory {
                     initializer {
                         io.github.yuuarr.flowcast.ui.ask.AskViewModel(
-                            repo, { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() }, clock,
+                            repo, { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() }, clock, planText,
                         )
                     }
                 }), onBack = { nav.popBackStack() })
@@ -163,7 +173,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             composable("summary") {
                 io.github.yuuarr.flowcast.ui.summary.SummaryScreen(viewModel(factory = viewModelFactory {
                     initializer {
-                        io.github.yuuarr.flowcast.ui.summary.SummaryViewModel(repo, { app.ai.current() }, app.settings.aiNoticeAck, clock)
+                        io.github.yuuarr.flowcast.ui.summary.SummaryViewModel(repo, { app.ai.current() }, app.settings.aiNoticeAck, clock, planText)
                     }
                 }), onBack = { nav.popBackStack() })
             }

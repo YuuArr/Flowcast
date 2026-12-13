@@ -1,5 +1,7 @@
 package io.github.yuuarr.flowcast.ui.plan
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -66,6 +68,8 @@ fun PlanScreen(vm: PlanViewModel, onWhatIf: () -> Unit, modifier: Modifier = Mod
     val s by vm.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<PlanDialog?>(null) }
 
+    s.ai.budgets?.let { list -> AiBudgetDialog(list, s, onApply = vm::applyBudgets, onDismiss = vm::clearAi) }
+
     LazyColumn(
         modifier.statusBarsPadding(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -78,6 +82,7 @@ fun PlanScreen(vm: PlanViewModel, onWhatIf: () -> Unit, modifier: Modifier = Mod
                 Column(Modifier.padding(bottom = 8.dp)) {
                     SectionHeader("Anggaran bulan ini", "Atur") { dialog = PlanDialog.Budget(null) }
                     if (s.budgets.isEmpty()) Hint("Batasi pengeluaran per kategori, misalnya Makan Rp800rb per bulan.")
+                    AiBudgetButton(s.ai, enabled = s.categoryAverages.isNotEmpty(), onClick = vm::suggestBudgets)
                     s.budgets.forEach { b ->
                         Column(Modifier.fillMaxWidth().clickable { dialog = PlanDialog.Budget(b.category.id) }
                             .padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -336,4 +341,57 @@ private fun DebtPanel(debts: List<Debt>, onAdd: () -> Unit, onSettle: (Debt, Boo
             }
         }
     }
+}
+
+/** "✨ Saran anggaran AI" with its progress and error text. */
+@Composable
+private fun AiBudgetButton(ai: PlanAiState, enabled: Boolean, onClick: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Surface(onClick = onClick, enabled = enabled && !ai.busy, shape = CircleShape, color = Brand.LimeSoft, contentColor = Brand.Ink) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (ai.busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Brand.Ink)
+                else Text("✨")
+                Text(if (ai.busy) "  AI sedang menyusun…" else "  Saran anggaran dari AI", fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        if (!enabled) Text("Butuh catatan pengeluaran 3 bulan terakhir.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        ai.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp)) }
+    }
+}
+
+/** Review the AI's budget suggestions; only the ticked ones are saved. */
+@Composable
+private fun AiBudgetDialog(
+    list: List<io.github.yuuarr.flowcast.core.ai.PlanAi.BudgetSuggestion>, s: PlanState,
+    onApply: (List<io.github.yuuarr.flowcast.core.ai.PlanAi.BudgetSuggestion>) -> Unit, onDismiss: () -> Unit,
+) {
+    var picked by remember(list) { mutableStateOf(list.map { it.category }.toSet()) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Saran anggaran AI") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Dari rata-rata 3 bulan terakhir. Centang yang mau dipakai; anggaran lama di kategori itu diganti.",
+                    style = MaterialTheme.typography.bodySmall)
+                list.forEach { b ->
+                    val avg = s.categoryAverages[b.category]
+                    Row(Modifier.fillMaxWidth().clickable {
+                        picked = if (b.category in picked) picked - b.category else picked + b.category
+                    }, verticalAlignment = Alignment.Top) {
+                        androidx.compose.material3.Checkbox(b.category in picked, null)
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text("${b.category}: ${Rupiah.format(b.limit)}/bulan", fontWeight = FontWeight.Bold)
+                            Text(listOfNotNull(avg?.let { "rata-rata ${Rupiah.format(it)}" }, b.reason.ifBlank { null }).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(list.filter { it.category in picked }) }, enabled = picked.isNotEmpty()) { Text("Pakai") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
 }

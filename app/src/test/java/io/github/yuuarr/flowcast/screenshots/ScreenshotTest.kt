@@ -152,6 +152,16 @@ class ScreenshotTest {
         shoot("tx_edit")
     }
 
+    @Test fun tx_edit_income_dark() {
+        demoData()
+        val vm = io.github.yuuarr.flowcast.ui.tx.TxEditViewModel(t.repo, t.clock, null)
+        compose.setContent { FlowcastTheme(dark = true) { io.github.yuuarr.flowcast.ui.tx.TxEditScreen(vm) {} } }
+        compose.waitUntil(60_000) { vm.state.value.wallets.isNotEmpty() && vm.state.value.history.isNotEmpty() }
+        vm.setType(io.github.yuuarr.flowcast.core.model.TxType.INCOME)
+        vm.addAmount(100_000)
+        shoot("tx_edit_income_dark")
+    }
+
     @Test fun wallets() {
         demoData()
         val vm = io.github.yuuarr.flowcast.ui.wallet.WalletViewModel(t.repo, t.clock)

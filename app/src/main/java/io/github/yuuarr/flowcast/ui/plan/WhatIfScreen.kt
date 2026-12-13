@@ -92,7 +92,11 @@ fun WhatIfScreen(vm: PlanViewModel, onBack: () -> Unit, initialMonthly: String =
             Text("Lihat ke depan", style = MaterialTheme.typography.labelLarge)
             ChoiceRow(listOf(3, 6, 12), { it == months }, { "$it bulan" }, onSelect = { months = it })
 
-            if (projection != null) Result(projection)
+            androidx.compose.runtime.LaunchedEffect(monthly, once, income, months) { vm.clearAi() }
+            if (projection != null) {
+                Result(projection)
+                AiExplain(s.ai) { vm.explainWhatIf(Scenario(extraMonthlyExpense = m!!, oneTimeCost = o!!, extraMonthlyIncome = i!!, months = months)) }
+            }
             else Text("Periksa angka yang ditandai merah (contoh: 1,5jt, 500rb).", color = MaterialTheme.colorScheme.error)
         }
     }
@@ -136,6 +140,29 @@ private fun Result(p: Projection) {
             }
         }
     }
+}
+
+/** "✨ Jelaskan dengan AI": a plain-language reading of the projection plus two tips. */
+@Composable
+private fun AiExplain(ai: PlanAiState, onClick: () -> Unit) {
+    if (ai.whatIf != null) {
+        Surface(shape = MaterialTheme.shapes.large, color = Brand.LimeSoft, contentColor = Brand.Ink, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("✨ Kata AI", fontWeight = FontWeight.Bold)
+                Text(ai.whatIf, style = MaterialTheme.typography.bodyMedium)
+                Text("Angka dihitung aplikasi; AI hanya menjelaskan. Tetap cek sendiri.", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        return
+    }
+    Surface(onClick = onClick, enabled = !ai.busy, shape = CircleShape, color = Brand.Ink, contentColor = Color.White) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (ai.busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Brand.Lime)
+            else Text("✨")
+            Text(if (ai.busy) "  AI sedang membaca hasilnya…" else "  Jelaskan dengan AI", fontWeight = FontWeight.Bold)
+        }
+    }
+    ai.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
 private fun money(v: Long) = (if (v < 0) "-" else "") + Rupiah.format(kotlin.math.abs(v))

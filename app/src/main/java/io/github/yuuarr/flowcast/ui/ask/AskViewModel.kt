@@ -38,6 +38,8 @@ class AskViewModel(
     private val noticeAck: Flow<Boolean>,
     private val ackNotice: suspend () -> Unit,
     private val clock: Clock,
+    /** The user's plan as text ([io.github.yuuarr.flowcast.core.ai.PlanBrief]); null when not shared. */
+    private val plan: suspend () -> String? = { null },
 ) : ViewModel() {
     private val _state = MutableStateFlow(AskState())
     val state: StateFlow<AskState> = _state
@@ -67,7 +69,8 @@ class AskViewModel(
             val today = LocalDate.now(clock)
             val (start, end) = range(s.period, today)
             val txs = repo.transactionsBetween(start, end)
-            if (txs.isEmpty()) {
+            val planText = runCatching { plan() }.getOrNull()
+            if (txs.isEmpty() && planText == null) {
                 _state.update { it.copy(busy = false, answer = "Belum ada transaksi di periode ini.") }
                 return@launch
             }
@@ -79,7 +82,7 @@ class AskViewModel(
                 val categories = repo.categories().first()
                 val wallets = repo.wallets().first()
                 val ctx = AiContext(today, categories.map { it.name }.distinct(), wallets.map { it.name },
-                    categories.associate { it.id to it.name }, wallets.associate { it.id to it.name })
+                    categories.associate { it.id to it.name }, wallets.associate { it.id to it.name }, plan = planText)
                 val label = when (s.period) {
                     AskPeriod.THIS_WEEK -> "minggu ini (${start.toLocalDate()} s.d. $today)"
                     else -> YearMonth.from(start).label()

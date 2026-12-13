@@ -178,4 +178,45 @@ class ViewModelTest {
         vm.selectDay(java.time.LocalDate.of(2026, 12, 9))
         assertTrue(vm.state.await { it.day == java.time.LocalDate.of(2026, 12, 9) }.items.isEmpty())
     }
+
+    @Test
+    fun entry_quick_amounts_and_recent_names() = runTest {
+        expense(25_000, t.wallet("DANA"), t.category("Makan"), t.now.minusDays(1))
+        t.repo.saveTx(Tx(0, TxType.EXPENSE, 18_000, t.wallet("DANA"), null, t.category("Minuman & Jajan"), "", "Kopi susu",
+            t.now.minusDays(2), TxSource.MANUAL))
+        t.repo.saveTx(Tx(0, TxType.EXPENSE, 12_000, t.wallet("Tunai"), null, t.category("Transportasi"), "", "Ojek",
+            t.now.minusDays(1), TxSource.MANUAL))
+        t.repo.saveTx(Tx(0, TxType.INCOME, 1_000_000, t.wallet("Bank"), null, t.category("Gaji/Uang Saku"), "", "Uang saku",
+            t.now.minusDays(3), TxSource.MANUAL))
+        val vm = TxEditViewModel(t.repo, t.clock, txId = null)
+        // Newest first, this type only, no duplicates.
+        assertEquals(listOf("Ojek", "Kopi susu"), vm.state.await { it.recent.isNotEmpty() }.recent.map { it.name })
+
+        vm.addAmount(10_000)
+        vm.addAmount(5_000)
+        assertEquals("15.000", vm.state.value.amountText)
+        vm.setAmount("1,5jt")
+        vm.addAmount(50_000)
+        assertEquals("1.550.000", vm.state.value.amountText)
+
+        // Picking a recent name also picks its last category and wallet.
+        vm.useRecent(vm.state.value.recent.first { it.name == "Kopi susu" })
+        assertEquals("Kopi susu", vm.state.value.merchant)
+        assertEquals(t.category("Minuman & Jajan"), vm.state.value.categoryId)
+        assertEquals(t.wallet("DANA"), vm.state.value.walletId)
+
+        vm.setType(TxType.INCOME)
+        assertEquals(listOf("Uang saku"), vm.state.value.recent.map { it.name })
+    }
+
+    @Test
+    fun ask_ai_gets_the_plan_even_without_transactions() = runTest {
+        val fake = io.github.yuuarr.flowcast.core.ai.FakeAiProvider(reply = "Aman, sisa jatah cukup.")
+        val vm = io.github.yuuarr.flowcast.ui.ask.AskViewModel(t.repo, { fake }, kotlinx.coroutines.flow.flowOf(true), {}, t.clock,
+            plan = { "Batas aman belanja hari ini: Rp30.000" })
+        vm.setQuestion("Amankah beli sepatu 400rb?")
+        vm.ask()
+        assertEquals("Aman, sisa jatah cukup.", vm.state.await { it.answer != null }.answer)
+        assertEquals("Batas aman belanja hari ini: Rp30.000", fake.contexts.single().plan)
+    }
 }

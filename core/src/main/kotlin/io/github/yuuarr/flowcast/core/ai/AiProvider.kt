@@ -38,6 +38,8 @@ data class AiContext(
     val walletNames: Map<Long, String> = emptyMap(),
     /** Learned "merchant/keyword → category" rules; they beat the AI's category. */
     val rules: List<CategoryRule> = emptyList(),
+    /** The user's plan ([PlanBrief.text]) for Ask AI; null when not shared. */
+    val plan: String? = null,
 )
 
 /** Failures a provider reports; each has an Indonesian message for the user. */
@@ -58,6 +60,9 @@ interface AiProvider {
     /** Answers a question using only [txs] (the chosen period's rows). Throws [AiError]. */
     suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String
 
-    /** A short Indonesian insight about a month the app already summed up. Throws [AiError]. */
-    suspend fun insight(summary: MonthSummary): String
+    /** A short Indonesian insight about a month the app already summed up, optionally with the plan. Throws [AiError]. */
+    suspend fun insight(summary: MonthSummary, plan: String? = null): String
+
+    /** Free-form text answer to a prompt built by the app (plan helpers). Throws [AiError]. */
+    suspend fun complete(prompt: String): String
 }

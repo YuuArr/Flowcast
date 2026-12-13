@@ -58,8 +58,11 @@ class GeminiProvider(
     override suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String =
         generate(buildJsonArray { add(textPart(Prompts.answer(question, periodLabel, txs, ctx))) }, json = false)
 
-    override suspend fun insight(summary: MonthSummary): String =
-        generate(buildJsonArray { add(textPart(Prompts.insight(summary))) }, json = false)
+    override suspend fun insight(summary: MonthSummary, plan: String?): String =
+        generate(buildJsonArray { add(textPart(Prompts.insight(summary, plan))) }, json = false)
+
+    override suspend fun complete(prompt: String): String =
+        generate(buildJsonArray { add(textPart(prompt)) }, json = false)
 
     /** [thinking] false asks for no thinking; null leaves the model's default. */
     private suspend fun generate(parts: JsonArray, json: Boolean, thinking: Boolean? = null): String {

@@ -119,4 +119,12 @@ class PlanningTest {
         assertNull(ok.firstNegative)
         assertEquals(2_500_000L, ok.scenario.last().balance)
     }
+
+    @Test
+    fun category_averages_use_last_three_full_months() {
+        fun tx(cat: Long, amount: Long, month: Int) =
+            Tx(0, TxType.EXPENSE, amount, 1, null, cat, "", null, java.time.LocalDateTime.of(2026, month, 10, 12, 0), TxSource.MANUAL)
+        val txs = listOf(tx(1, 600_000, 9), tx(1, 500_000, 10), tx(2, 90_000, 10), tx(1, 400_000, 11), tx(1, 999_999, 12), tx(1, 1, 8))
+        assertEquals(mapOf(1L to 500_000L, 2L to 30_000L), Planning.categoryAverages(txs, java.time.LocalDate.of(2026, 12, 13)))
+    }
 }

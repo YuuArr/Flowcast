@@ -88,4 +88,44 @@ class PlanViewModelTest {
         vm.state.awaitReal { it.goals.size == 1 }
         assertEquals(8_000_000L, vm.state.value.goals.single().goal.target)
     }
+
+    @Test fun ai_suggests_budgets_and_explains_what_if() = runTest {
+        val bank = t.wallet("Bank")
+        listOf(9, 10, 11).forEach { m ->
+            t.repo.saveTx(Tx(0, TxType.EXPENSE, 600_000, bank, null, t.category("Makan"), "", null,
+                LocalDate.of(2026, m, 10).atTime(12, 0), TxSource.MANUAL))
+            t.repo.saveTx(Tx(0, TxType.INCOME, 1_500_000, bank, null, t.category("Gaji/Uang Saku"), "", null,
+                LocalDate.of(2026, m, 1).atTime(8, 0), TxSource.MANUAL))
+        }
+        t.repo.saveDebt(Debt(0, "Budi", DebtKind.OWE, 50_000, "", LocalDate.of(2026, 12, 20), false, LocalDate.of(2026, 12, 1)))
+        val fake = io.github.yuuarr.flowcast.core.ai.FakeAiProvider(
+            reply = """{"budgets":[{"category":"Makan","limit":550000,"reason":"sedikit di bawah rata-rata"}]}""")
+        val ack = MutableStateFlow(false)
+        val vm = PlanViewModel(t.repo, payday, { payday.value = it }, t.clock, { fake }, ack)
+        vm.state.awaitReal { it.loaded && it.categoryAverages.isNotEmpty() && it.debts.isNotEmpty() }
+
+        // AI notice not accepted yet: nothing is sent.
+        vm.suggestBudgets()
+        assertTrue(vm.state.awaitReal { it.ai.error != null }.ai.error!!.contains("pemberitahuan AI"))
+        assertTrue(fake.prompts.isEmpty())
+
+        ack.value = true
+        vm.suggestBudgets()
+        val suggested = vm.state.awaitReal { it.ai.budgets != null }.ai.budgets!!
+        assertEquals(listOf(io.github.yuuarr.flowcast.core.ai.PlanAi.BudgetSuggestion("Makan", 550_000, "sedikit di bawah rata-rata")), suggested)
+        assertTrue(fake.prompts.single().contains("- Makan: Rp600.000"))
+
+        vm.applyBudgets(suggested)
+        assertEquals(550_000L, vm.state.awaitReal { it.budgets.isNotEmpty() }.budgets.single().status.limit)
+        assertEquals(null, vm.state.value.ai.budgets)
+
+        fake.reply = "Saldo tetap aman."
+        vm.explainWhatIf(io.github.yuuarr.flowcast.core.Scenario(extraMonthlyExpense = 1_500_000, months = 3))
+        assertEquals("Saldo tetap aman.", vm.state.awaitReal { it.ai.whatIf != null }.ai.whatIf)
+        val prompt = fake.prompts.last()
+        assertTrue(prompt.contains("cicilan/biaya baru Rp1.500.000 per bulan"))
+        // Debts go out without the person's name.
+        assertTrue(prompt.contains("Aku berutang Rp50.000"))
+        assertTrue(!prompt.contains("Budi"))
+    }
 }

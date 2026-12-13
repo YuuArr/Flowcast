@@ -32,16 +32,24 @@ data class TxEditState(
     val allCategories: List<Category> = emptyList(),
     val error: String? = null,
     val saved: Boolean = false,
+    /** Names used before, newest first, for one-tap suggestions. */
+    val history: List<RecentName> = emptyList(),
+    val today: java.time.LocalDate = java.time.LocalDate.MIN,
 ) {
     val categories: List<Category> get() = allCategories.filter { it.type == type && !it.internal }
+    val recent: List<RecentName> get() = history.filter { it.type == type }.take(6)
 }
+
+/** A name typed before, with the category and wallet it was last saved with. */
+data class RecentName(val name: String, val type: TxType, val categoryId: Long?, val walletId: Long)
 
 class TxEditViewModel(
     private val repo: FlowcastRepository,
     private val clock: Clock,
     private val txId: Long?,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(TxEditState(occurredAt = LocalDateTime.now(clock).withSecond(0).withNano(0)))
+    private val _state = MutableStateFlow(TxEditState(
+        occurredAt = LocalDateTime.now(clock).withSecond(0).withNano(0), today = java.time.LocalDate.now(clock)))
     val state: StateFlow<TxEditState> = _state
     private var original: Tx? = null
 
@@ -51,6 +59,13 @@ class TxEditViewModel(
             original = existing
             combine(repo.wallets(), repo.categories()) { w, c -> w to c }.first { it.first.isNotEmpty() }.let { (w, c) ->
                 val active = w.filter { !it.archived }
+                val history = repo.allTransactionsFlow().first()
+                    .filter { !it.merchant.isNullOrBlank() && it.type != TxType.TRANSFER && !it.isAdjustment }
+                    .sortedByDescending { it.occurredAt }
+                    .distinctBy { it.type to it.merchant!!.trim().lowercase() }
+                    .filter { tx -> active.any { it.id == tx.walletId } }
+                    .map { RecentName(it.merchant!!.trim(), it.type, it.categoryId, it.walletId) }
+                _state.update { it.copy(history = history) }
                 _state.update { s ->
                     if (existing != null) s.copy(
                         isEdit = true, type = existing.type, amountText = existing.amount.toString(),
@@ -76,6 +91,14 @@ class TxEditViewModel(
             toWalletId = if (type == TxType.TRANSFER) it.wallets.firstOrNull { w -> w.id != it.walletId }?.id else null)
     }
     fun setAmount(text: String) = _state.update { it.copy(amountText = text, error = null) }
+    /** Quick-amount buttons: adds to what is typed (or to zero). */
+    fun addAmount(delta: Long) = _state.update {
+        val now = Rupiah.parse(it.amountText) ?: 0L
+        it.copy(amountText = Rupiah.format(now + delta).removePrefix("Rp"), error = null)
+    }
+    fun useRecent(r: RecentName) = _state.update {
+        it.copy(merchant = r.name, categoryId = r.categoryId ?: it.categoryId, walletId = r.walletId, error = null)
+    }
     fun setWallet(id: Long) = _state.update { it.copy(walletId = id, error = null) }
     fun setToWallet(id: Long) = _state.update { it.copy(toWalletId = id, error = null) }
     fun setCategory(id: Long) = _state.update { it.copy(categoryId = id, error = null) }

@@ -49,7 +49,7 @@ object Prompts {
             Periode: $periodLabel. Gunakan HANYA baris transaksi di bawah; jangan mengarang data lain.
             Total yang sudah dihitung aplikasi (pakai angka ini persis): pengeluaran ${Rupiah.format(Ledger.total(txs, TxType.EXPENSE))}, pemasukan ${Rupiah.format(Ledger.total(txs, TxType.INCOME))}.
             Transfer antar dompet dan penyesuaian saldo bukan pengeluaran/pemasukan.
-            Jika data tidak cukup untuk menjawab, katakan "tidak ada data" untuk hal itu.
+            Jika data tidak cukup untuk menjawab, katakan "tidak ada data" untuk hal itu.${ctx.plan?.let { "\n            Untuk pertanyaan soal boleh/aman membeli sesuatu, anggaran, tagihan, atau target, pakai rencana di bawah (angka sudah dihitung aplikasi).\n            Rencana keuangan pengguna:\n" + it.lines().joinToString("\n") { l -> "            $l" } }.orEmpty()}
             Format baris: tanggal | jenis | jumlah (Rupiah) | kategori | dompet | merchant | catatan
             $rows
 
@@ -57,7 +57,7 @@ object Prompts {
         """.trimIndent()
     }
 
-    fun insight(s: MonthSummary): String {
+    fun insight(s: MonthSummary, plan: String? = null): String {
         val lines = s.byCategory.joinToString("\n") { (name, amount) ->
             val change = s.changeVsPrevPct[name]?.let { if (it >= 0) "naik $it%" else "turun ${-it}%" } ?: "bulan lalu nol"
             "- $name: ${Rupiah.format(amount)} ($change dibanding bulan lalu)"
@@ -69,7 +69,9 @@ object Prompts {
             Total pengeluaran ${Rupiah.format(s.totalExpense)}, pemasukan ${Rupiah.format(s.totalIncome)}.
             Per kategori:
             $lines
-        """.trimIndent()
+        """.trimIndent() + (plan?.let {
+            "\nJika relevan, sebut anggaran yang terlewati atau kemajuan target tabungan dari rencana ini:\n$it"
+        } ?: "")
     }
 
     /** Gemini `responseSchema` (OpenAPI subset: `nullable` instead of type unions). */

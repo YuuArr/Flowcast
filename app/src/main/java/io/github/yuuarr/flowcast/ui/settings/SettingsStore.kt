@@ -58,6 +58,12 @@ class SettingsStore(private val context: Context) {
         context.settings.edit { it[reminderKey] = enabled; it[reminderHourKey] = hour.coerceIn(0, 23) }
     }
 
+    private val sharePlanKey = booleanPreferencesKey("share_plan_ai")
+
+    /** Send the plan summary (budgets, goals, debts without names) along with Ask AI and the monthly insight. */
+    val sharePlanAi: Flow<Boolean> = context.settings.data.map { it[sharePlanKey] ?: true }
+    suspend fun setSharePlanAi(on: Boolean) { context.settings.edit { it[sharePlanKey] = on } }
+
     val payday: Flow<Int?> = context.settings.data.map { it[paydayKey] }
     suspend fun setPayday(day: Int?) {
         context.settings.edit { if (day == null) it.remove(paydayKey) else it[paydayKey] = day.coerceIn(1, 31) }

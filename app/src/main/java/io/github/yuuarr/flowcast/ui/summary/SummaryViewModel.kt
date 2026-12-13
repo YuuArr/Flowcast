@@ -41,6 +41,7 @@ class SummaryViewModel(
     private val provider: suspend () -> AiProvider,
     private val noticeAck: Flow<Boolean>,
     clock: Clock,
+    private val plan: suspend () -> String? = { null },
 ) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now(clock))
     private val insight = MutableStateFlow<Pair<String?, Boolean>>(null to false)
@@ -75,7 +76,7 @@ class SummaryViewModel(
             val text = when {
                 summary.totalExpense == 0L -> "Belum ada pengeluaran bulan ini."
                 !noticeAck.first() -> "Setujui pemberitahuan AI dulu di menu \"Tambah cepat\" saat memakai AI."
-                else -> runCatching { provider().insight(summary) }.getOrElse { "Insight AI tidak tersedia" }
+                else -> runCatching { provider().insight(summary, runCatching { plan() }.getOrNull()) }.getOrElse { "Insight AI tidak tersedia" }
             }
             insight.value = text to false
         }

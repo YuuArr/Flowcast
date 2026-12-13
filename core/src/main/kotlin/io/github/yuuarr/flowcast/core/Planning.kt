@@ -162,6 +162,17 @@ object Planning {
         )
     }
 
+    /** Average monthly spending per category id over the same window as [monthlyAverages]. */
+    fun categoryAverages(txs: List<Tx>, today: LocalDate): Map<Long, Long> {
+        val now = YearMonth.from(today)
+        val window = (1L..3L).map { now.minusMonths(it) }.toSet()
+        val inWindow = txs.filter { YearMonth.from(it.occurredAt) in window }
+        val months = inWindow.map { YearMonth.from(it.occurredAt) }.distinct().size.coerceAtLeast(1)
+        return inWindow.filter { it.type == TxType.EXPENSE && !it.isAdjustment && it.categoryId != null }
+            .groupBy { it.categoryId!! }
+            .mapValues { (_, l) -> l.sumOf { it.amount } / months }
+    }
+
     /** Month-end balances for the coming months, with and without the [scenario]. */
     fun whatIf(startBalance: Long, averages: MonthlyAverages, today: LocalDate, scenario: Scenario): Projection {
         val first = YearMonth.from(today).plusMonths(1)

@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import io.github.yuuarr.flowcast.core.ai.AiError
+import io.github.yuuarr.flowcast.core.ai.AiProvider
+import io.github.yuuarr.flowcast.core.ai.PlanAi
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -59,6 +63,17 @@ data class PlanState(
     val categories: List<Category> = emptyList(),
     val allCategories: List<Category> = emptyList(),
     val error: String? = null,
+    /** Average monthly spending per expense category name (last 3 full months). */
+    val categoryAverages: Map<String, Long> = emptyMap(),
+    val ai: PlanAiState = PlanAiState(),
+)
+
+/** Results of the AI helpers on the Rencana tab. */
+data class PlanAiState(
+    val busy: Boolean = false,
+    val error: String? = null,
+    val budgets: List<PlanAi.BudgetSuggestion>? = null,
+    val whatIf: String? = null,
 )
 
 internal data class Base(
@@ -80,8 +95,11 @@ class PlanViewModel(
     payday: Flow<Int?>,
     private val savePayday: suspend (Int?) -> Unit,
     private val clock: Clock,
+    private val ai: suspend () -> AiProvider = { throw AiError.NoKey },
+    private val noticeAck: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     private val error = MutableStateFlow<String?>(null)
+    private val aiState = MutableStateFlow(PlanAiState())
 
     private val base = combine(repo.wallets(), repo.categories(), repo.allTransactionsFlow(), repo.balances(), payday) { w, c, t, b, p ->
         Base(w, c, t, b, p)
@@ -90,7 +108,9 @@ class PlanViewModel(
         PlanData(b, r, g, d, de)
     }
 
-    val state: StateFlow<PlanState> = combine(base, plans, error) { b, p, err -> buildPlan(b, p, err, LocalDate.now(clock)) }
+    val state: StateFlow<PlanState> = combine(base, plans, error, aiState) { b, p, err, a ->
+        buildPlan(b, p, err, LocalDate.now(clock)).copy(ai = a)
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlanState())
 
     private fun amount(text: String, what: String): Long? =
@@ -172,6 +192,51 @@ class PlanViewModel(
     fun setSettled(debt: Debt, settled: Boolean) = viewModelScope.launch { repo.saveDebt(debt.copy(settled = settled)) }
     fun deleteDebt(id: Long) = viewModelScope.launch { repo.deleteDebt(id) }
 
+    fun clearAi() { aiState.value = PlanAiState() }
+
+    /** Runs one AI helper: checks the privacy notice, shows progress, turns failures into a message. */
+    private fun runAi(block: suspend (AiProvider) -> PlanAiState) {
+        if (aiState.value.busy) return
+        aiState.value = PlanAiState(busy = true)
+        viewModelScope.launch {
+            aiState.value = try {
+                if (!noticeAck.first()) PlanAiState(error = "Setujui pemberitahuan AI dulu: buka \"Tambah cepat\" lalu kirim satu catatan.")
+                else block(ai())
+            } catch (e: AiError) {
+                PlanAiState(error = e.message)
+            } catch (e: Exception) {
+                PlanAiState(error = "Terjadi kesalahan, coba lagi sebentar.")
+            }
+        }
+    }
+
+    /** Asks the AI for per-category limits based on the last three months. Nothing is saved until [applyBudgets]. */
+    fun suggestBudgets() {
+        val s = state.value
+        if (s.categoryAverages.isEmpty()) {
+            aiState.value = PlanAiState(error = "Belum ada pengeluaran 3 bulan terakhir untuk dijadikan dasar.")
+            return
+        }
+        runAi { provider ->
+            val reply = provider.complete(PlanAi.budgetPrompt(s.categoryAverages, s.averages))
+            val list = PlanAi.parseBudgets(reply, s.categories.map { it.name })
+            if (list.isEmpty()) PlanAiState(error = "AI belum memberi saran yang bisa dipakai, coba lagi.")
+            else PlanAiState(budgets = list)
+        }
+    }
+
+    fun applyBudgets(chosen: List<PlanAi.BudgetSuggestion>) {
+        val byName = state.value.categories.associateBy { it.name }
+        viewModelScope.launch { chosen.forEach { c -> byName[c.category]?.let { repo.setBudget(it.id, c.limit) } } }
+        aiState.value = PlanAiState()
+    }
+
+    fun explainWhatIf(scenario: Scenario) {
+        val s = state.value
+        val projection = whatIf(scenario)
+        runAi { provider -> PlanAiState(whatIf = provider.complete(PlanAi.whatIfPrompt(scenario, projection, s.brief())).trim()) }
+    }
+
     /** Projects the coming months from today's balance and the last three months' averages. */
     fun whatIf(scenario: Scenario): Projection =
         Planning.whatIf(state.value.balance, state.value.averages, state.value.today, scenario)
@@ -217,6 +282,9 @@ internal fun buildPlan(b: Base, p: PlanData, err: String?, today: LocalDate): Pl
         categories = b.categories.filter { it.type == TxType.EXPENSE && !it.internal },
         allCategories = b.categories.filter { !it.internal },
         error = err,
+        categoryAverages = Planning.categoryAverages(b.txs, today)
+            .mapNotNull { (id, v) -> names[id]?.takeIf { !it.internal }?.let { it.name to v } }
+            .sortedByDescending { it.second }.toMap(),
     )
 }
 

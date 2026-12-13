@@ -102,6 +102,15 @@ fun AiSection(store: SettingsStore, vault: KeyVault, http: OkHttpClient) {
             }
         }
         status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        val sharePlan by store.sharePlanAi.collectAsStateWithLifecycle(true)
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Sertakan rencana", style = MaterialTheme.typography.bodyLarge)
+                Text("Tanya AI dan insight bulanan ikut membaca anggaran, tagihan, target dan utang (tanpa nama orang)",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(sharePlan, { scope.launch { store.setSharePlanAi(it) } })
+        }
     }
     HorizontalDivider()
 }

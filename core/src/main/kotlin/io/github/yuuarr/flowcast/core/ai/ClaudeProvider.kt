@@ -74,8 +74,11 @@ class ClaudeProvider(
     override suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String =
         send(base(null).addUserMessage(Prompts.answer(question, periodLabel, txs, ctx)).build())
 
-    override suspend fun insight(summary: MonthSummary): String =
-        send(base(null).addUserMessage(Prompts.insight(summary)).build())
+    override suspend fun insight(summary: MonthSummary, plan: String?): String =
+        send(base(null).addUserMessage(Prompts.insight(summary, plan)).build())
+
+    override suspend fun complete(prompt: String): String =
+        send(base(null).addUserMessage(prompt).build())
 
     private fun base(system: String?) = MessageCreateParams.builder()
         .model(model)
