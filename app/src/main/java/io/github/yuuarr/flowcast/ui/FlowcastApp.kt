@@ -82,6 +82,14 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
         }
     })
 
+    // Widget, notification or "Bagikan ke Flowcast": open the asked screen once.
+    val request by app.launch.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(request) {
+        val r = request ?: return@LaunchedEffect
+        if (r.text == null && r.image == null) app.launch.value = null
+        if (r.route in tabs.map { it.route }) go(r.route) else nav.navigate(r.route) { launchSingleTop = true }
+    }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
         if (tabs.any { it.route == route }) PillNavBar(route, ::go)
     }) { padding ->
@@ -113,19 +121,35 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
             composable("settings") {
                 SettingsScreen(onCategories = { nav.navigate("categories") }) {
                     io.github.yuuarr.flowcast.ui.settings.ProfileSection(app.settings)
+                    io.github.yuuarr.flowcast.ui.settings.ReminderSection(app.settings)
                     io.github.yuuarr.flowcast.ui.settings.AiSection(app.settings, app.vault, app.http)
                     io.github.yuuarr.flowcast.ui.settings.DataSection(repo, clock)
                     settingsExtra()
                 }
             }
             composable("entry") {
-                io.github.yuuarr.flowcast.ui.entry.EntryScreen(viewModel(factory = viewModelFactory {
+                val vm: io.github.yuuarr.flowcast.ui.entry.EntryViewModel = viewModel(factory = viewModelFactory {
                     initializer {
                         io.github.yuuarr.flowcast.ui.entry.EntryViewModel(
                             repo, { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() }, clock,
                         )
                     }
-                }), onBack = { nav.popBackStack() })
+                })
+                val context = androidx.compose.ui.platform.LocalContext.current
+                // Something shared into Flowcast lands here, ready to send (the user still taps the button).
+                androidx.compose.runtime.LaunchedEffect(request) {
+                    val r = request ?: return@LaunchedEffect
+                    if (r.route != "entry" || (r.text == null && r.image == null)) return@LaunchedEffect
+                    app.launch.value = null
+                    r.text?.let(vm::setText)
+                    r.image?.let { uri ->
+                        val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { io.github.yuuarr.flowcast.image.ImagePrep.toJpeg(context, uri) }.getOrNull()
+                        }
+                        if (jpeg != null) vm.setImage(jpeg) else vm.showError("Gambar yang dibagikan tidak bisa dibaca")
+                    }
+                }
+                io.github.yuuarr.flowcast.ui.entry.EntryScreen(vm, onBack = { nav.popBackStack() })
             }
             composable("ask") {
                 io.github.yuuarr.flowcast.ui.ask.AskScreen(viewModel(factory = viewModelFactory {

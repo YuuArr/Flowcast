@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -60,12 +61,12 @@ data class PlanState(
     val error: String? = null,
 )
 
-private data class Base(
+internal data class Base(
     val wallets: List<Wallet>, val categories: List<Category>, val txs: List<io.github.yuuarr.flowcast.core.model.Tx>,
     val balances: Map<Long, Long>, val payday: Int?,
 )
 
-private data class PlanData(
+internal data class PlanData(
     val budgets: List<io.github.yuuarr.flowcast.core.model.Budget>, val recurring: List<Recurring>,
     val goals: List<Goal>, val deposits: List<io.github.yuuarr.flowcast.core.model.GoalDeposit>, val debts: List<Debt>,
 )
@@ -89,52 +90,8 @@ class PlanViewModel(
         PlanData(b, r, g, d, de)
     }
 
-    val state: StateFlow<PlanState> = combine(base, plans, error) { b, p, err -> build(b, p, err) }
+    val state: StateFlow<PlanState> = combine(base, plans, error) { b, p, err -> buildPlan(b, p, err, LocalDate.now(clock)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlanState())
-
-    private fun build(b: Base, p: PlanData, err: String?): PlanState {
-        val today = LocalDate.now(clock)
-        val month = YearMonth.from(today)
-        val active = b.wallets.filter { !it.archived }
-        val balance = active.sumOf { b.balances[it.id] ?: it.openingBalance }
-        val monthTxs = b.txs.filter { YearMonth.from(it.occurredAt) == month }
-        val spentToday = b.txs.filter { it.type == TxType.EXPENSE && !it.isAdjustment && it.occurredAt.toLocalDate() == today }
-            .sumOf { it.amount }
-
-        val cycleStart = Planning.cycleStart(today, b.payday)
-        val cycleEnd = Planning.cycleEnd(today, b.payday)
-        val bills = p.recurring.filter { it.type == TxType.EXPENSE }
-            .sumOf { r -> Planning.dueBetween(r, today, cycleEnd).size * r.amount }
-        val goals = p.goals.map { GoalItem(it, Planning.goal(it, p.deposits, today)) }
-        val goalPlan = goals.filter { it.progress.remaining > 0 }.sumOf { g ->
-            val needed = g.progress.neededPerMonth ?: 0
-            val thisCycle = p.deposits.filter { it.goalId == g.goal.id && !it.date.isBefore(cycleStart) }.sumOf { it.amount }
-            (needed - thisCycle).coerceAtLeast(0)
-        }
-        val saved = goals.sumOf { it.progress.saved.coerceAtLeast(0) }
-        // Debts I owe with a due date before the next payday (overdue ones included).
-        val debts = p.debts.filter { d -> d.kind == DebtKind.OWE && !d.settled && d.due?.isBefore(cycleEnd) == true }
-            .sumOf { it.amount }
-        val reserved = Reserved(bills, goalPlan, saved, debts)
-        val safe = Planning.safeToSpend(balance, spentToday, today, b.payday, bills, goalPlan + saved, debts)
-
-        val names = b.categories.associateBy { it.id }
-        return PlanState(
-            loaded = true, today = today, payday = b.payday, balance = balance, safe = safe, reserved = reserved,
-            budgets = Planning.budgets(p.budgets, monthTxs).mapNotNull { s -> names[s.categoryId]?.let { BudgetItem(it, s) } }
-                .sortedByDescending { it.status.ratio },
-            recurring = p.recurring,
-            pending = p.recurring.flatMap { r -> Planning.pending(r, today).map { BillDue(r, it, Planning.dayIn(it, r.dayOfMonth)) } }
-                .sortedBy { it.date },
-            goals = goals,
-            debts = p.debts,
-            averages = Planning.monthlyAverages(b.txs, today),
-            wallets = active,
-            categories = b.categories.filter { it.type == TxType.EXPENSE && !it.internal },
-            allCategories = b.categories.filter { !it.internal },
-            error = err,
-        )
-    }
 
     private fun amount(text: String, what: String): Long? =
         Rupiah.parse(text) ?: run { error.value = "$what tidak valid (contoh: 50rb, 1,5jt)"; null }
@@ -218,4 +175,54 @@ class PlanViewModel(
     /** Projects the coming months from today's balance and the last three months' averages. */
     fun whatIf(scenario: Scenario): Projection =
         Planning.whatIf(state.value.balance, state.value.averages, state.value.today, scenario)
+}
+
+internal fun buildPlan(b: Base, p: PlanData, err: String?, today: LocalDate): PlanState {
+    val month = YearMonth.from(today)
+    val active = b.wallets.filter { !it.archived }
+    val balance = active.sumOf { b.balances[it.id] ?: it.openingBalance }
+    val monthTxs = b.txs.filter { YearMonth.from(it.occurredAt) == month }
+    val spentToday = b.txs.filter { it.type == TxType.EXPENSE && !it.isAdjustment && it.occurredAt.toLocalDate() == today }
+        .sumOf { it.amount }
+
+    val cycleStart = Planning.cycleStart(today, b.payday)
+    val cycleEnd = Planning.cycleEnd(today, b.payday)
+    val bills = p.recurring.filter { it.type == TxType.EXPENSE }
+        .sumOf { r -> Planning.dueBetween(r, today, cycleEnd).size * r.amount }
+    val goals = p.goals.map { GoalItem(it, Planning.goal(it, p.deposits, today)) }
+    val goalPlan = goals.filter { it.progress.remaining > 0 }.sumOf { g ->
+        val needed = g.progress.neededPerMonth ?: 0
+        val thisCycle = p.deposits.filter { it.goalId == g.goal.id && !it.date.isBefore(cycleStart) }.sumOf { it.amount }
+        (needed - thisCycle).coerceAtLeast(0)
+    }
+    val saved = goals.sumOf { it.progress.saved.coerceAtLeast(0) }
+    // Debts I owe with a due date before the next payday (overdue ones included).
+    val debts = p.debts.filter { d -> d.kind == DebtKind.OWE && !d.settled && d.due?.isBefore(cycleEnd) == true }
+        .sumOf { it.amount }
+    val reserved = Reserved(bills, goalPlan, saved, debts)
+    val safe = Planning.safeToSpend(balance, spentToday, today, b.payday, bills, goalPlan + saved, debts)
+
+    val names = b.categories.associateBy { it.id }
+    return PlanState(
+        loaded = true, today = today, payday = b.payday, balance = balance, safe = safe, reserved = reserved,
+        budgets = Planning.budgets(p.budgets, monthTxs).mapNotNull { s -> names[s.categoryId]?.let { BudgetItem(it, s) } }
+            .sortedByDescending { it.status.ratio },
+        recurring = p.recurring,
+        pending = p.recurring.flatMap { r -> Planning.pending(r, today).map { BillDue(r, it, Planning.dayIn(it, r.dayOfMonth)) } }
+            .sortedBy { it.date },
+        goals = goals,
+        debts = p.debts,
+        averages = Planning.monthlyAverages(b.txs, today),
+        wallets = active,
+        categories = b.categories.filter { it.type == TxType.EXPENSE && !it.internal },
+        allCategories = b.categories.filter { !it.internal },
+        error = err,
+    )
+}
+
+/** One-off read of the plan (for the widget and the reminder, outside any screen). */
+suspend fun loadPlan(repo: FlowcastRepository, payday: Int?, today: LocalDate): PlanState {
+    val b = Base(repo.wallets().first(), repo.categories().first(), repo.allTransactionsFlow().first(), repo.balances().first(), payday)
+    val p = PlanData(repo.budgets().first(), repo.recurring().first(), repo.goals().first(), repo.deposits().first(), repo.debts().first())
+    return buildPlan(b, p, null, today)
 }

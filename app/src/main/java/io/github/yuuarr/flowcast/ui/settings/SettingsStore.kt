@@ -48,6 +48,16 @@ class SettingsStore(private val context: Context) {
     suspend fun setHideBalance(hide: Boolean) { context.settings.edit { it[hideBalanceKey] = hide } }
 
     /** Day of the month pocket money or salary arrives (1–31); null means "count to month end". */
+    private val reminderKey = booleanPreferencesKey("reminder_enabled")
+    private val reminderHourKey = androidx.datastore.preferences.core.intPreferencesKey("reminder_hour")
+
+    /** Daily reminder, off until the user turns it on. */
+    val reminderEnabled: Flow<Boolean> = context.settings.data.map { it[reminderKey] ?: false }
+    val reminderHour: Flow<Int> = context.settings.data.map { it[reminderHourKey] ?: 20 }
+    suspend fun setReminder(enabled: Boolean, hour: Int) {
+        context.settings.edit { it[reminderKey] = enabled; it[reminderHourKey] = hour.coerceIn(0, 23) }
+    }
+
     val payday: Flow<Int?> = context.settings.data.map { it[paydayKey] }
     suspend fun setPayday(day: Int?) {
         context.settings.edit { if (day == null) it.remove(paydayKey) else it[paydayKey] = day.coerceIn(1, 31) }

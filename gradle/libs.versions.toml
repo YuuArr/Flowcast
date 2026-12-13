@@ -17,6 +17,7 @@ materialIcons = "1.7.8"
 coroutines = "1.11.0"
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
+work = "2.12.0"
 
 [libraries]
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
@@ -42,6 +43,8 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

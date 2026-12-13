@@ -39,6 +39,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) LaunchRequest.from(intent)?.let { app.launch.value = it }
         enableEdgeToEdge()
         setContent {
             FlowcastTheme {
@@ -69,8 +70,15 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        LaunchRequest.from(intent)?.let { app.launch.value = it }
+    }
+
     override fun onStop() {
         super.onStop()
+        io.github.yuuarr.flowcast.widget.SafeWidget.refresh(this)
         if (!locked && !authenticating) app.lastUnlockedAt = app.clock.instant()
     }
 

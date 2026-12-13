@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(libs.work.runtime)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(platform(libs.compose.bom))

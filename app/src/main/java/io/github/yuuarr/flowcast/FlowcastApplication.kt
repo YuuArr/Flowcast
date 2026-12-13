@@ -6,6 +6,7 @@ import io.github.yuuarr.flowcast.data.FlowcastRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import io.github.yuuarr.flowcast.ui.settings.SettingsStore
 import io.github.yuuarr.flowcast.ai.AiFactory
 import io.github.yuuarr.flowcast.security.KeyVault
@@ -29,8 +30,18 @@ class FlowcastApplication : Application() {
     /** When the app was last unlocked and in use; null after a cold start, so the lock shows. */
     @Volatile var lastUnlockedAt: Instant? = null
 
+    /** A screen an outside intent asked for (widget, notification, share); FlowcastApp consumes it. */
+    val launch = kotlinx.coroutines.flow.MutableStateFlow<LaunchRequest?>(null)
+
     override fun onCreate() {
         super.onCreate()
         appScope.launch { repository.seedIfEmpty() }
+        // Keep the reminder chain alive (also restores it after an app update).
+        appScope.launch {
+            runCatching {
+                io.github.yuuarr.flowcast.notify.DailyReminder.schedule(
+                    this@FlowcastApplication, settings.reminderEnabled.first(), settings.reminderHour.first())
+            }
+        }
     }
 }

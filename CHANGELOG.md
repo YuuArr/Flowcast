@@ -16,6 +16,12 @@
     3/6/12 months from your 3-month average, with a chart and the month the balance would go negative.
 - History: **search** across all months (name, detail, category or an amount like `18rb`) and a **calendar**
   view tinted by daily spending; tap a day to list it.
+- **Pengingat harian** (Settings → Pengingat, off by default): one notification at the chosen hour if nothing was
+  recorded that day, bills are waiting, or a debt is due by tomorrow. Asks for notification permission on Android 13+.
+- **Widget** "Flowcast: batas aman": today's safe-to-spend with "Tambah cepat" and "Catat" buttons. Amounts are
+  hidden on the widget when balances are hidden or the app lock is on.
+- **Bagikan ke Flowcast**: share a receipt photo, a screenshot or a line of text from another app; it opens Quick
+  add ready to send.
 - Backup format v2 includes plans; v1 backups still restore. The database upgrades in place (no data loss).
 - Home without duplicate buttons: the eye button hides or shows all amounts ("Rp•••••"), the lime button on the
   balance card opens Transfer; "Tanya AI" stays in the round actions.

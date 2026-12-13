@@ -9,7 +9,7 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 
 > Ringkasan (Bahasa Indonesia) ada di [bawah](#ringkasan-bahasa-indonesia).
 
-## Features (v1.0)
+## Features
 
 | | |
 |---|---|
@@ -23,6 +23,11 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 | **Wallets** | Cash, DANA, bank; transfers; balance adjustment that is not counted as spending |
 | **Export and backup** | CSV for Excel/Sheets; JSON backup and restore through the system file picker |
 | **App lock** | Fingerprint, face or phone PIN on open and after 1 minute in the background |
+| **Safe to spend today** | How much is still safe to spend today until the next payday, after bills, savings goals and debts |
+| **Budgets, bills, goals, debts** | Per-category budgets, monthly bills to confirm, savings goals with an ETA from your real pace, debts and loans |
+| **What-if simulator** | "What if I take a Rp1,5jt/month instalment?": balance projection for 3/6/12 months |
+| **Search and calendar** | Search all transactions (name, detail, `18rb`); month calendar tinted by daily spending |
+| **Reminder, widget, share** | Optional daily reminder; home-screen widget with Quick add; share a receipt or text to Flowcast |
 | **Choice of AI** | Google Gemini (free tier) or Anthropic Claude (paid), with your own API key |
 
 ## Screenshots
@@ -37,7 +42,15 @@ Rendered from the app's own code with demo data (`ScreenshotTest`):
 | **Quick add** | **Quick add: read on the phone** | **Transaction details** |
 | <img src="docs/screenshots/entry_empty.png" width="240"> | <img src="docs/screenshots/entry_quick.png" width="240"> | <img src="docs/screenshots/tx_detail.png" width="240"> |
 | **Dark mode** | **Archived wallets (dark)** | |
-| <img src="docs/screenshots/home_dark.png" width="240"> | <img src="docs/screenshots/wallets_archived_dark.png" width="240"> | |
+| <img src="docs/screenshots/home_dark.png" width="240"> | <img src="docs/screenshots/wallets_archived_dark.png" width="240"> | <img src="docs/screenshots/plan_dark.png" width="240"> |
+
+| Home with safe-to-spend | Plan | What-if |
+|---|---|---|
+| <img src="docs/screenshots/home_plan.png" width="240"> | <img src="docs/screenshots/plan_lower.png" width="240"> | <img src="docs/screenshots/whatif.png" width="240"> |
+
+| History calendar | | |
+|---|---|---|
+| <img src="docs/screenshots/history_calendar.png" width="240"> | | |
 
 ## Install
 
@@ -63,7 +76,9 @@ Every build is signed with the same key, so a newer APK installs over an older o
 
 ```
 app/  (Android, Jetpack Compose)
- ├─ ui/        screens + ViewModels (home, history, wallets, entry, ask, summary, settings)
+ ├─ ui/        screens + ViewModels (home, plan, history, wallets, entry, ask, summary, settings)
+ ├─ notify/    daily reminder (WorkManager + notification)
+ ├─ widget/    home-screen widget
  ├─ data/      Room database, DAOs, repository
  ├─ ai/        builds the provider chosen in Settings
  ├─ security/  app lock (BiometricPrompt), KeyVault (Keystore AES-GCM)
@@ -72,6 +87,8 @@ core/ (pure Kotlin/JVM, unit-tested without Android)
  ├─ Money      Indonesian amount parsing/formatting (whole Rupiah as Long)
  ├─ Ledger     balances and totals (transfers/adjustments excluded)
  ├─ Summary    monthly summary
+ ├─ Planning   budgets, bills, goal ETA, safe-to-spend, what-if projection
+ ├─ Reminder   reminder text and timing
  ├─ io/        CSV export, JSON backup
  └─ ai/        provider contract, prompts, JSON schema, draft validation, Gemini + Claude providers
 ```
@@ -102,6 +119,12 @@ yang Anda periksa dulu sebelum disimpan. Ada fitur tanya-jawab ("pengeluaran ter
 bulanan, beberapa dompet, ekspor CSV, cadangan data, dan kunci aplikasi. Semua data tersimpan di HP; yang dikirim
 ke AI hanya teks/foto yang sedang dicatat atau transaksi periode yang ditanyakan. AI bisa memakai Gemini (gratis)
 atau Claude (berbayar) dengan API key milik sendiri.
+
+Tab **Rencana** menghitung *batas aman belanja hari ini* sampai tanggal uang saku berikutnya (setelah tagihan
+rutin, target tabungan, dan utang jatuh tempo disisihkan), anggaran per kategori, tagihan bulanan yang tinggal
+dikonfirmasi, target tabungan dengan perkiraan tanggal tercapai, utang/piutang, dan simulasi "bagaimana jika"
+(misalnya cicilan baru Rp1,5 juta per bulan). Ada juga pencarian dan kalender di Riwayat, pengingat harian,
+widget layar utama, dan "Bagikan ke Flowcast" dari galeri atau aplikasi lain.
 
 ## Credits
 
