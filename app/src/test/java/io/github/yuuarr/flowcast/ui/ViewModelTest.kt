@@ -157,4 +157,25 @@ class ViewModelTest {
         assertTrue(vm.state.awaitReal { it.deleted }.deleted)
         assertNull(t.repo.tx(id))
     }
+
+    @Test
+    fun search_finds_any_month_by_name_detail_or_amount() = runTest {
+        val dana = t.wallet("DANA")
+        t.repo.saveTx(Tx(0, TxType.EXPENSE, 32_000, dana, null, t.category("Makan"), "nasi padang", "Makan siang",
+            LocalDateTime.of(2026, 10, 3, 12, 0), TxSource.MANUAL))
+        t.repo.saveTx(Tx(0, TxType.EXPENSE, 18_000, dana, null, t.category("Minuman & Jajan"), "", "Kopi",
+            LocalDateTime.of(2026, 12, 8, 9, 0), TxSource.MANUAL))
+        val vm = HistoryViewModel(t.repo, t.clock)
+        vm.setQuery("padang")
+        assertEquals(listOf("Makan siang"), vm.state.await { it.query == "padang" && it.items.isNotEmpty() }.items.map { it.title })
+        vm.setQuery("18rb")
+        assertEquals(listOf("Kopi"), vm.state.await { it.query == "18rb" && it.items.isNotEmpty() }.items.map { it.title })
+        vm.setQuery("")
+        val month = vm.state.await { it.query.isEmpty() && it.items.size == 1 }
+        assertEquals(mapOf(java.time.LocalDate.of(2026, 12, 8) to 18_000L), month.dailyExpense)
+        vm.selectDay(java.time.LocalDate.of(2026, 12, 8))
+        assertEquals(1, vm.state.await { it.day != null }.items.size)
+        vm.selectDay(java.time.LocalDate.of(2026, 12, 9))
+        assertTrue(vm.state.await { it.day == java.time.LocalDate.of(2026, 12, 9) }.items.isEmpty())
+    }
 }

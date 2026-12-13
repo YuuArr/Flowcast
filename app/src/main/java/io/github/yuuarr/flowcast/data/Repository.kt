@@ -1,5 +1,11 @@
 package io.github.yuuarr.flowcast.data
 
+import io.github.yuuarr.flowcast.core.io.Plans
+import io.github.yuuarr.flowcast.core.model.Budget
+import io.github.yuuarr.flowcast.core.model.Debt
+import io.github.yuuarr.flowcast.core.model.Goal
+import io.github.yuuarr.flowcast.core.model.GoalDeposit
+import io.github.yuuarr.flowcast.core.model.Recurring
 import androidx.room.withTransaction
 import io.github.yuuarr.flowcast.core.Ledger
 import io.github.yuuarr.flowcast.core.model.Category
@@ -44,6 +50,9 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
             val all = txs.map { it.toModel() }
             wallets.associate { it.id to Ledger.balance(it, all) }
         }
+
+    /** Every transaction, live (planning needs history for averages and goal pace). */
+    fun allTransactionsFlow(): Flow<List<Tx>> = db.transactions().observeAll().map { l -> l.map { it.toModel() } }
 
     suspend fun allTransactions(): List<Tx> = db.transactions().all().map { it.toModel() }
 
@@ -107,11 +116,19 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
             categories = db.categories().all().map { it.toModel() },
             transactions = db.transactions().all().map { it.toModel() },
             rules = db.rules().all().map { it.toModel() },
+            plans = Plans(
+                budgets = db.plans().budgets().map { it.toModel() },
+                recurring = db.plans().recurring().map { it.toModel() },
+                goals = db.plans().goals().map { it.toModel() },
+                deposits = db.plans().deposits().map { it.toModel() },
+                debts = db.plans().debts().map { it.toModel() },
+            ),
         )
     }
 
     /** Replaces ALL data with [snapshot] in one transaction (all or nothing). */
     suspend fun restore(snapshot: Snapshot) = db.withTransaction {
+        with(db.plans()) { clearBudgets(); clearRecurring(); clearDeposits(); clearGoals(); clearDebts() }
         db.transactions().deleteAll()
         db.rules().deleteAll()
         db.categories().deleteAll()
@@ -124,5 +141,46 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
         }
         snapshot.transactions.forEach { db.transactions().upsert(it.toEntity()) }
         snapshot.rules.forEach { db.rules().put(CategoryRuleEntity(it.keyword, it.categoryId)) }
+        with(snapshot.plans) {
+            budgets.forEach { db.plans().putBudget(it.toEntity()) }
+            recurring.forEach { db.plans().putRecurring(it.toEntity()) }
+            goals.forEach { db.plans().putGoal(it.toEntity()) }
+            deposits.forEach { db.plans().putDeposit(it.toEntity()) }
+            debts.forEach { db.plans().putDebt(it.toEntity()) }
+        }
     }
+
+    // ---- Plans: budgets, monthly bills, goals, debts ----
+
+    fun budgets(): Flow<List<Budget>> = db.plans().observeBudgets().map { l -> l.map { it.toModel() } }
+    /** A limit of 0 or less removes the category's budget. */
+    suspend fun setBudget(categoryId: Long, limit: Long) =
+        if (limit <= 0) db.plans().deleteBudget(categoryId) else db.plans().putBudget(BudgetEntity(categoryId, limit))
+
+    fun recurring(): Flow<List<Recurring>> = db.plans().observeRecurring().map { l -> l.map { it.toModel() } }
+    suspend fun saveRecurring(r: Recurring): Long = db.plans().putRecurring(r.toEntity())
+    suspend fun deleteRecurring(id: Long) = db.plans().deleteRecurring(id)
+
+    /** Records [month]'s occurrence of [r] as a transaction and marks the month as done. */
+    suspend fun postRecurring(r: Recurring, month: java.time.YearMonth, at: LocalDateTime): Long = db.withTransaction {
+        val id = saveTx(Tx(0, r.type, r.amount, r.walletId, null, r.categoryId, "", r.name, at, TxSource.MANUAL))
+        val newest = listOfNotNull(r.lastPosted, month).max()
+        db.plans().putRecurring(r.copy(lastPosted = newest).toEntity())
+        id
+    }
+
+    /** Skips [month] without recording a transaction (e.g. the bill was waived). */
+    suspend fun skipRecurring(r: Recurring, month: java.time.YearMonth) =
+        db.plans().putRecurring(r.copy(lastPosted = listOfNotNull(r.lastPosted, month).max()).toEntity())
+
+    fun goals(): Flow<List<Goal>> = db.plans().observeGoals().map { l -> l.map { it.toModel() } }
+    fun deposits(): Flow<List<GoalDeposit>> = db.plans().observeDeposits().map { l -> l.map { it.toModel() } }
+    suspend fun saveGoal(g: Goal): Long = db.plans().putGoal(g.toEntity())
+    suspend fun deleteGoal(id: Long) = db.plans().deleteGoal(id)
+    suspend fun deposit(goalId: Long, amount: Long, date: java.time.LocalDate): Long =
+        db.plans().putDeposit(GoalDepositEntity(goalId = goalId, amount = amount, date = date))
+
+    fun debts(): Flow<List<Debt>> = db.plans().observeDebts().map { l -> l.map { it.toModel() } }
+    suspend fun saveDebt(d: Debt): Long = db.plans().putDebt(d.toEntity())
+    suspend fun deleteDebt(id: Long) = db.plans().deleteDebt(id)
 }

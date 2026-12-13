@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -225,5 +226,110 @@ class ScreenshotTest {
     @Test fun onboarding() {
         compose.setContent { FlowcastTheme(dark = false) { OnboardingScreen {} } }
         shoot("onboarding")
+    }
+
+    /** Demo plans for "Rina": budgets, a bill due soon, a goal, debts. */
+    private fun demoPlans() = runBlocking {
+        demoData()
+        val bank = t.wallet("Bank")
+        t.repo.setBudget(t.category("Makan"), 600_000)
+        t.repo.setBudget(t.category("Minuman & Jajan"), 40_000)
+        t.repo.setBudget(t.category("Transportasi"), 300_000)
+        t.repo.saveRecurring(io.github.yuuarr.flowcast.core.model.Recurring(0, "Kos", TxType.EXPENSE, 700_000, bank,
+            t.category("Belanja"), 20, java.time.YearMonth.of(2026, 7), java.time.YearMonth.of(2026, 11)))
+        t.repo.saveRecurring(io.github.yuuarr.flowcast.core.model.Recurring(0, "Paket data", TxType.EXPENSE, 100_000, bank,
+            t.category("Pulsa & Internet"), 5, java.time.YearMonth.of(2026, 7), java.time.YearMonth.of(2026, 12)))
+        t.repo.saveRecurring(io.github.yuuarr.flowcast.core.model.Recurring(0, "Langganan musik", TxType.EXPENSE, 55_000, t.wallet("DANA"),
+            t.category("Hiburan"), 7, java.time.YearMonth.of(2026, 7), java.time.YearMonth.of(2026, 11)))
+        val goal = t.repo.saveGoal(io.github.yuuarr.flowcast.core.model.Goal(0, "Laptop baru", 6_000_000,
+            java.time.LocalDate.of(2027, 8, 1), java.time.LocalDate.of(2026, 9, 1)))
+        listOf(9 to 400_000L, 10 to 300_000L, 11 to 350_000L).forEach { (m, a) ->
+            t.repo.deposit(goal, a, java.time.LocalDate.of(2026, m, 2))
+        }
+        t.repo.saveGoal(io.github.yuuarr.flowcast.core.model.Goal(0, "Dana darurat", 3_000_000, null, java.time.LocalDate.of(2026, 12, 1)))
+        t.repo.saveDebt(io.github.yuuarr.flowcast.core.model.Debt(0, "Dimas", io.github.yuuarr.flowcast.core.model.DebtKind.OWE,
+            150_000, "patungan tiket", java.time.LocalDate.of(2026, 12, 20), false, java.time.LocalDate.of(2026, 12, 2)))
+        t.repo.saveDebt(io.github.yuuarr.flowcast.core.model.Debt(0, "Ayu", io.github.yuuarr.flowcast.core.model.DebtKind.LENT,
+            50_000, "", null, false, java.time.LocalDate.of(2026, 12, 4)))
+    }
+
+    private fun planVm() = io.github.yuuarr.flowcast.ui.plan.PlanViewModel(t.repo, MutableStateFlow(25), {}, t.clock)
+
+    private fun shootPlan(name: String, dark: Boolean) {
+        demoPlans()
+        val vm = planVm()
+        compose.setContent {
+            FlowcastTheme(dark = dark) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.plan.PlanScreen(vm, {})
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.loaded && vm.state.value.goals.size == 2 && vm.state.value.debts.size == 2 }
+        shoot(name)
+    }
+
+    @Test fun plan() = shootPlan("plan", dark = false)
+
+    /** Tall render: shows goals, debts and the what-if card below the fold. */
+    @Config(qualifiers = "w393dp-h1700dp-xhdpi")
+    @Test fun plan_lower() {
+        demoPlans()
+        val vm = planVm()
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.plan.PlanScreen(vm, {})
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.loaded && vm.state.value.goals.size == 2 && vm.state.value.debts.size == 2 }
+        shoot("plan_lower")
+    }
+
+    @Test fun plan_dark() = shootPlan("plan_dark", dark = true)
+
+    @Test fun whatif() {
+        demoPlans()
+        val vm = planVm()
+        compose.setContent {
+            FlowcastTheme(dark = false) { io.github.yuuarr.flowcast.ui.plan.WhatIfScreen(vm, {}, initialMonthly = "1,5jt") }
+        }
+        compose.waitUntil(60_000) { vm.state.value.loaded && vm.state.value.averages.months > 0 }
+        shoot("whatif")
+    }
+
+    @Test fun home_plan() {
+        demoPlans()
+        val vm = HomeViewModel(t.repo, t.clock)
+        val plan = planVm()
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    val p = plan.state.collectAsState().value
+                    HomeScreen(vm, {}, {}, {}, {}, {}, userName = "Rina", plan = p)
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.recent.size >= 5 && plan.state.value.loaded }
+        shoot("home_plan")
+    }
+
+    @Test fun history_calendar() {
+        demoData()
+        val vm = io.github.yuuarr.flowcast.ui.history.HistoryViewModel(t.repo, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    val s = vm.state.collectAsState().value
+                    io.github.yuuarr.flowcast.ui.history.HistoryContent(s, vm::setMonth, vm::setQuery, vm::selectDay,
+                        vm::filterWallet, vm::filterCategory, {}, calendarOn = true)
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.dailyExpense.size >= 3 }
+        vm.selectDay(java.time.LocalDate.of(2026, 12, 8))
+        compose.waitUntil(60_000) { vm.state.value.items.size == 2 }
+        shoot("history_calendar")
     }
 }

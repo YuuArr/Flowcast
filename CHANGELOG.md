@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- New **Rencana** tab:
+  - **Batas aman harian (safe-to-spend):** how much can still be spent today until the next payday (set the
+    day on the card; month end if none). Bills due before payday, planned goal savings, money already set
+    aside in goals and debts due are held back first; "Lihat rincian" shows the sum. Also on Home.
+  - **Anggaran per kategori** with a progress bar that turns amber at 80% and red when over.
+  - **Rutin bulanan** (kos, paket data, uang saku…): due items wait under "Menunggu dicatat" on Home and Rencana
+    with "Catat" (records the transaction) or "Lewati".
+  - **Target tabungan** with deposits/withdrawals and an **ETA** from your actual saving pace, plus the monthly
+    amount needed for a deadline.
+  - **Utang & piutang** with due dates; tick to mark settled.
+  - **Simulasi "Bagaimana Jika":** e.g. a new Rp1,5jt/month instalment, a one-time cost or extra income, projected
+    3/6/12 months from your 3-month average, with a chart and the month the balance would go negative.
+- History: **search** across all months (name, detail, category or an amount like `18rb`) and a **calendar**
+  view tinted by daily spending; tap a day to list it.
+- Backup format v2 includes plans; v1 backups still restore. The database upgrades in place (no data loss).
 - Home without duplicate buttons: the eye button hides or shows all amounts ("Rp•••••"), the lime button on the
   balance card opens Transfer; "Tanya AI" stays in the round actions.
 - Manual entry: the old "Toko/tempat" field is now the transaction's name ("Pengeluaran"/"Pemasukan", what lists

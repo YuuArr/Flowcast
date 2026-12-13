@@ -59,6 +59,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 @Suppress("DEPRECATION") // Icons.Filled.List: the auto-mirrored one lives in the (large) extended icon set.
 private val tabs = listOf(
     Tab("home", "Beranda", Icons.Filled.Home),
+    Tab("plan", "Rencana", FlowIcons.Flag),
     Tab("history", "Riwayat", Icons.Filled.List),
     Tab("wallets", "Dompet", Icons.Filled.AccountBox),
     Tab("settings", "Pengaturan", Icons.Filled.Settings),
@@ -74,6 +75,13 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
 
     fun go(r: String) = nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
 
+    // One planning model for Home, Rencana and the simulator, so they always show the same numbers.
+    val plan: io.github.yuuarr.flowcast.ui.plan.PlanViewModel = viewModel(factory = viewModelFactory {
+        initializer {
+            io.github.yuuarr.flowcast.ui.plan.PlanViewModel(repo, app.settings.payday, { app.settings.setPayday(it) }, clock)
+        }
+    })
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
         if (tabs.any { it.route == route }) PillNavBar(route, ::go)
     }) { padding ->
@@ -88,12 +96,16 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                     onHistory = { go("history") }, onWallets = { go("wallets") },
                     userName = name, onRename = { scope.launch { app.settings.setUserName(it) } },
                     hideBalance = hidden, onToggleHide = { scope.launch { app.settings.setHideBalance(!hidden) } },
-                    onTransfer = { nav.navigate("tx/new?type=TRANSFER") })
+                    onTransfer = { nav.navigate("tx/new?type=TRANSFER") },
+                    plan = plan.state.collectAsStateWithLifecycle().value, onPlan = { go("plan") },
+                    onPostBill = { plan.post(it) }, onSkipBill = { plan.skip(it) })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
                     onOpenTx = { nav.navigate("tx/$it") })
             }
+            composable("plan") { io.github.yuuarr.flowcast.ui.plan.PlanScreen(plan, onWhatIf = { nav.navigate("whatif") }) }
+            composable("whatif") { io.github.yuuarr.flowcast.ui.plan.WhatIfScreen(plan, onBack = { nav.popBackStack() }) }
             composable("wallets") {
                 WalletScreen(viewModel(factory = viewModelFactory { initializer { WalletViewModel(repo, clock) } }),
                     onTransfer = { nav.navigate("tx/new?type=TRANSFER") })

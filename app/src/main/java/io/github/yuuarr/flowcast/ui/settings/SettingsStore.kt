@@ -23,6 +23,7 @@ class SettingsStore(private val context: Context) {
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
     private val nameKey = stringPreferencesKey("user_name")
     private val hideBalanceKey = booleanPreferencesKey("hide_balance")
+    private val paydayKey = androidx.datastore.preferences.core.intPreferencesKey("payday")
 
     val lockEnabled: Flow<Boolean> = context.settings.data.map { it[lockKey] ?: false }
 
@@ -45,6 +46,12 @@ class SettingsStore(private val context: Context) {
     /** Home shows "Rp•••" instead of amounts (for using the phone in public). */
     val hideBalance: Flow<Boolean> = context.settings.data.map { it[hideBalanceKey] ?: false }
     suspend fun setHideBalance(hide: Boolean) { context.settings.edit { it[hideBalanceKey] = hide } }
+
+    /** Day of the month pocket money or salary arrives (1–31); null means "count to month end". */
+    val payday: Flow<Int?> = context.settings.data.map { it[paydayKey] }
+    suspend fun setPayday(day: Int?) {
+        context.settings.edit { if (day == null) it.remove(paydayKey) else it[paydayKey] = day.coerceIn(1, 31) }
+    }
 
     val userName: Flow<String> = context.settings.data.map { it[nameKey].orEmpty() }
     suspend fun setUserName(name: String) {

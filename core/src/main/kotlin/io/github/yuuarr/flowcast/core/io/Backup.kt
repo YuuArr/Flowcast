@@ -1,6 +1,12 @@
 package io.github.yuuarr.flowcast.core.io
 
+import io.github.yuuarr.flowcast.core.model.Budget
 import io.github.yuuarr.flowcast.core.model.Category
+import io.github.yuuarr.flowcast.core.model.Debt
+import io.github.yuuarr.flowcast.core.model.DebtKind
+import io.github.yuuarr.flowcast.core.model.Goal
+import io.github.yuuarr.flowcast.core.model.GoalDeposit
+import io.github.yuuarr.flowcast.core.model.Recurring
 import io.github.yuuarr.flowcast.core.model.CategoryRule
 import io.github.yuuarr.flowcast.core.model.Tx
 import io.github.yuuarr.flowcast.core.model.TxSource
@@ -8,7 +14,9 @@ import io.github.yuuarr.flowcast.core.model.TxType
 import io.github.yuuarr.flowcast.core.model.Wallet
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 /** Everything the user owns in the app, as written to and read from a backup file. */
 data class Snapshot(
@@ -16,10 +24,21 @@ data class Snapshot(
     val categories: List<Category>,
     val transactions: List<Tx>,
     val rules: List<CategoryRule>,
+    val plans: Plans = Plans(),
+)
+
+/** Budgets, monthly bills, savings goals and debts (backup format 2 and later). */
+data class Plans(
+    val budgets: List<Budget> = emptyList(),
+    val recurring: List<Recurring> = emptyList(),
+    val goals: List<Goal> = emptyList(),
+    val deposits: List<GoalDeposit> = emptyList(),
+    val debts: List<Debt> = emptyList(),
 )
 
 object Backup {
-    const val FORMAT_VERSION = 1
+    const val FORMAT_VERSION = 2
+    private val READABLE = setOf(1, 2)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -29,7 +48,7 @@ object Backup {
     fun decode(text: String): Result<Snapshot> = runCatching {
         val version = runCatching { json.decodeFromString(VersionOnly.serializer(), text).formatVersion }
             .getOrElse { throw IllegalArgumentException("Berkas bukan cadangan Flowcast", it) }
-        require(version == FORMAT_VERSION) { "Cadangan versi $version tidak didukung oleh aplikasi ini" }
+        require(version in READABLE) { "Cadangan versi $version tidak didukung oleh aplikasi ini" }
         json.decodeFromString(BackupFile.serializer(), text).toSnapshot()
     }
 }
@@ -43,6 +62,48 @@ private data class BackupFile(
     val categories: List<CategoryJson>,
     val transactions: List<TxJson>,
     val rules: List<RuleJson>,
+    val plans: PlansJson = PlansJson(),
+)
+
+@Serializable private data class BudgetJson(val categoryId: Long, val limit: Long)
+@Serializable private data class RecurringJson(
+    val id: Long, val name: String, val type: TxType, val amount: Long, val walletId: Long, val categoryId: Long?,
+    val dayOfMonth: Int, val start: String, val lastPosted: String?, val active: Boolean,
+)
+@Serializable private data class GoalJson(val id: Long, val name: String, val target: Long, val deadline: String?, val createdAt: String)
+@Serializable private data class DepositJson(val id: Long, val goalId: Long, val amount: Long, val date: String)
+@Serializable private data class DebtJson(
+    val id: Long, val person: String, val kind: DebtKind, val amount: Long, val note: String,
+    val due: String?, val settled: Boolean, val createdAt: String,
+)
+@Serializable private data class PlansJson(
+    val budgets: List<BudgetJson> = emptyList(),
+    val recurring: List<RecurringJson> = emptyList(),
+    val goals: List<GoalJson> = emptyList(),
+    val deposits: List<DepositJson> = emptyList(),
+    val debts: List<DebtJson> = emptyList(),
+)
+
+private fun Plans.toJson() = PlansJson(
+    budgets.map { BudgetJson(it.categoryId, it.limit) },
+    recurring.map {
+        RecurringJson(it.id, it.name, it.type, it.amount, it.walletId, it.categoryId, it.dayOfMonth,
+            it.start.toString(), it.lastPosted?.toString(), it.active)
+    },
+    goals.map { GoalJson(it.id, it.name, it.target, it.deadline?.toString(), it.createdAt.toString()) },
+    deposits.map { DepositJson(it.id, it.goalId, it.amount, it.date.toString()) },
+    debts.map { DebtJson(it.id, it.person, it.kind, it.amount, it.note, it.due?.toString(), it.settled, it.createdAt.toString()) },
+)
+
+private fun PlansJson.toPlans() = Plans(
+    budgets.map { Budget(it.categoryId, it.limit) },
+    recurring.map {
+        Recurring(it.id, it.name, it.type, it.amount, it.walletId, it.categoryId, it.dayOfMonth,
+            YearMonth.parse(it.start), it.lastPosted?.let(YearMonth::parse), it.active)
+    },
+    goals.map { Goal(it.id, it.name, it.target, it.deadline?.let(LocalDate::parse), LocalDate.parse(it.createdAt)) },
+    deposits.map { GoalDeposit(it.id, it.goalId, it.amount, LocalDate.parse(it.date)) },
+    debts.map { Debt(it.id, it.person, it.kind, it.amount, it.note, it.due?.let(LocalDate::parse), it.settled, LocalDate.parse(it.createdAt)) },
 )
 
 @Serializable private data class WalletJson(val id: Long, val name: String, val openingBalance: Long, val archived: Boolean)
@@ -64,6 +125,7 @@ private fun Snapshot.toFile() = BackupFile(
             it.occurredAt.toString(), it.source, it.isAdjustment)
     },
     rules.map { RuleJson(it.keyword, it.categoryId) },
+    plans.toJson(),
 )
 
 private fun BackupFile.toSnapshot() = Snapshot(
@@ -74,4 +136,5 @@ private fun BackupFile.toSnapshot() = Snapshot(
             LocalDateTime.parse(it.occurredAt), it.source, it.isAdjustment)
     },
     rules.map { CategoryRule(it.keyword, it.categoryId) },
+    plans.toPlans(),
 )

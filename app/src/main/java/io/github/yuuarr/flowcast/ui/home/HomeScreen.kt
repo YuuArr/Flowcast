@@ -1,6 +1,7 @@
 package io.github.yuuarr.flowcast.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +66,8 @@ fun HomeScreen(
     onSummary: () -> Unit, onHistory: () -> Unit = {}, onWallets: () -> Unit = {}, modifier: Modifier = Modifier,
     userName: String = "", onRename: (String) -> Unit = {},
     hideBalance: Boolean = false, onToggleHide: () -> Unit = {}, onTransfer: () -> Unit = {},
+    plan: io.github.yuuarr.flowcast.ui.plan.PlanState? = null, onPlan: () -> Unit = {},
+    onPostBill: (io.github.yuuarr.flowcast.ui.plan.BillDue) -> Unit = {}, onSkipBill: (io.github.yuuarr.flowcast.ui.plan.BillDue) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var editingName by remember { mutableStateOf(false) }
@@ -76,6 +79,12 @@ fun HomeScreen(
     ) {
         item { Header(state.greeting, userName, { editingName = true }, hideBalance, onToggleHide) }
         item { BalanceCard(state, hideBalance, onTransfer, onSummary) }
+        if (plan?.safe != null && !hideBalance) item {
+            androidx.compose.foundation.layout.Box(Modifier.clickable(onClick = onPlan)) {
+                io.github.yuuarr.flowcast.ui.plan.SafeCard(plan, onPayday = onPlan, compact = true)
+            }
+        }
+        if (!plan?.pending.isNullOrEmpty()) item { io.github.yuuarr.flowcast.ui.plan.PendingPanel(plan!!.pending, onPostBill, onSkipBill) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CircleAction("Catat", Icons.Filled.Edit, onAdd)
