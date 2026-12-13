@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Catat dari notifikasi** (Settings → Catat dari notifikasi, off by default): payment notifications from DANA,
+  GoPay, OVO, ShopeePay, LinkAja and the main bank apps are read on the phone (no AI) and wait on Home under
+  "Dari notifikasi" with "Tinjau & simpan" or "Abaikan". Promos, OTP codes, balance info and top-ups are ignored;
+  the same payment posted twice is kept once. Only amount, direction, the other party's name and time are stored;
+  the notification text is not. Choose which apps are read; other apps that post Rupiah amounts are offered.
+- **AI knows your plan:** Ask AI and the monthly insight also read budgets, bills, goals and debts (people's names are
+  never sent; turn off in Settings → AI → Sertakan rencana). Ask "Amankah beli sepatu 400rb?" works even on a day
+  with no transactions.
+- **Saran anggaran dari AI** on Rencana: limits per category from your 3-month averages; tick the ones to keep.
+- **Jelaskan dengan AI** in the what-if simulator: a plain-language reading of the projection and two tips.
+- **New manual entry screen:** colour per type (red expense, lime income, blue transfer), big amount with
+  +5rb…+100rb buttons, names you used before as one-tap chips (fills category and wallet too), category tiles
+  with emoji, wallet chips, "Hari ini / Kemarin / Pilih" dates, and a save button that shows the amount.
 - New **Rencana** tab:
   - **Batas aman harian (safe-to-spend):** how much can still be spent today until the next payday (set the
     day on the card; month end if none). Bills due before payday, planned goal savings, money already set

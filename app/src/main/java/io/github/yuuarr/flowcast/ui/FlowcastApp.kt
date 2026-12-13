@@ -116,7 +116,10 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                     hideBalance = hidden, onToggleHide = { scope.launch { app.settings.setHideBalance(!hidden) } },
                     onTransfer = { nav.navigate("tx/new?type=TRANSFER") },
                     plan = plan.state.collectAsStateWithLifecycle().value, onPlan = { go("plan") },
-                    onPostBill = { plan.post(it) }, onSkipBill = { plan.skip(it) })
+                    onPostBill = { plan.post(it) }, onSkipBill = { plan.skip(it) },
+                    notif = repo.notifDrafts().collectAsStateWithLifecycle(emptyList()).value,
+                    onReviewNotif = { nav.navigate("entry?notif=true") },
+                    onDismissNotif = { id -> scope.launch { repo.dismissNotifDraft(id) } })
             }
             composable("history") {
                 HistoryScreen(viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo, clock) } }),
@@ -132,12 +135,15 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                 SettingsScreen(onCategories = { nav.navigate("categories") }) {
                     io.github.yuuarr.flowcast.ui.settings.ProfileSection(app.settings)
                     io.github.yuuarr.flowcast.ui.settings.ReminderSection(app.settings)
+                    io.github.yuuarr.flowcast.ui.settings.NotifSection(app.settings)
                     io.github.yuuarr.flowcast.ui.settings.AiSection(app.settings, app.vault, app.http)
                     io.github.yuuarr.flowcast.ui.settings.DataSection(repo, clock)
                     settingsExtra()
                 }
             }
-            composable("entry") {
+            composable("entry?notif={notif}", arguments = listOf(navArgument("notif") {
+                type = NavType.BoolType; defaultValue = false
+            })) { entryBack ->
                 val vm: io.github.yuuarr.flowcast.ui.entry.EntryViewModel = viewModel(factory = viewModelFactory {
                     initializer {
                         io.github.yuuarr.flowcast.ui.entry.EntryViewModel(
@@ -146,6 +152,8 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
                     }
                 })
                 val context = androidx.compose.ui.platform.LocalContext.current
+                val fromNotif = entryBack.arguments?.getBoolean("notif") == true
+                androidx.compose.runtime.LaunchedEffect(fromNotif) { if (fromNotif) vm.loadNotifications() }
                 // Something shared into Flowcast lands here, ready to send (the user still taps the button).
                 androidx.compose.runtime.LaunchedEffect(request) {
                     val r = request ?: return@LaunchedEffect

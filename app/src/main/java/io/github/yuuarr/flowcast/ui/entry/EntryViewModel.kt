@@ -42,6 +42,8 @@ data class EditDraft(
     val reason: String?,
     /** What the AI chose, so a user correction can be learned as a rule. */
     val aiCategoryId: Long?,
+    /** Exact time when known (notifications); otherwise now for today, noon for other days. */
+    val time: LocalTime? = null,
 ) {
     val amount: Long? get() = Rupiah.parse(amountText)
     val isValid: Boolean get() = !flagged && amount != null && categoryId != null && walletId != null
@@ -118,6 +120,19 @@ class EntryViewModel(
         }
     }
 
+    /** Opens the transactions read from notifications for review; they leave the waiting list now. */
+    fun loadNotifications() {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null, savedCount = 0) }
+        viewModelScope.launch {
+            val (ctx, wallets, categories) = context()
+            val waiting = repo.takeNotifDrafts()
+            source = TxSource.NOTIFICATION
+            show(waiting.map { io.github.yuuarr.flowcast.notify.PaymentNotifications.toDraft(it, ctx) }, ctx, wallets, categories)
+            if (waiting.isEmpty()) _state.update { it.copy(error = "Tidak ada transaksi dari notifikasi.") }
+        }
+    }
+
     fun submit() {
         val s = _state.value
         if (s.busy) return
@@ -161,6 +176,7 @@ class EntryViewModel(
             type = type, amountText = if (amount > 0) amount.toString() else "", categoryId = category?.id,
             walletId = wallet?.id, merchant = merchant.orEmpty(), note = note,
             date = occurredAt?.toLocalDate() ?: today, flagged = flagged, reason = reason, aiCategoryId = category?.id,
+            time = occurredAt?.toLocalTime()?.takeIf { it != LocalTime.MIDNIGHT },
         )
     }
 
@@ -176,7 +192,7 @@ class EntryViewModel(
     }
     fun updateNote(index: Int, note: String) = edit(index) { it.copy(note = note) }
     fun updateMerchant(index: Int, merchant: String) = edit(index) { it.copy(merchant = merchant) }
-    fun updateDate(index: Int, date: LocalDate) = edit(index) { it.copy(date = date) }
+    fun updateDate(index: Int, date: LocalDate) = edit(index) { it.copy(date = date, time = null) }
     fun remove(index: Int) = _state.update { s -> s.copy(drafts = s.drafts.filterIndexed { i, _ -> i != index }) }
 
     fun saveAll() {
@@ -189,7 +205,7 @@ class EntryViewModel(
         viewModelScope.launch {
             val now = LocalDateTime.now(clock).withSecond(0).withNano(0)
             s.drafts.forEach { d ->
-                val at = if (d.date == now.toLocalDate()) now else d.date.atTime(LocalTime.NOON)
+                val at = d.time?.let { d.date.atTime(it) } ?: if (d.date == now.toLocalDate()) now else d.date.atTime(LocalTime.NOON)
                 repo.saveTx(
                     Tx(0, d.type, d.amount!!, d.walletId!!, null, d.categoryId, d.note.trim(),
                         d.merchant.trim().ifEmpty { null }, at, source),

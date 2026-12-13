@@ -68,6 +68,8 @@ fun HomeScreen(
     hideBalance: Boolean = false, onToggleHide: () -> Unit = {}, onTransfer: () -> Unit = {},
     plan: io.github.yuuarr.flowcast.ui.plan.PlanState? = null, onPlan: () -> Unit = {},
     onPostBill: (io.github.yuuarr.flowcast.ui.plan.BillDue) -> Unit = {}, onSkipBill: (io.github.yuuarr.flowcast.ui.plan.BillDue) -> Unit = {},
+    notif: List<io.github.yuuarr.flowcast.data.NotifDraftEntity> = emptyList(),
+    onReviewNotif: () -> Unit = {}, onDismissNotif: (Long) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var editingName by remember { mutableStateOf(false) }
@@ -84,6 +86,7 @@ fun HomeScreen(
                 io.github.yuuarr.flowcast.ui.plan.SafeCard(plan, onPayday = onPlan, compact = true)
             }
         }
+        if (notif.isNotEmpty()) item { NotifPanel(notif, hideBalance, onReviewNotif, onDismissNotif) }
         if (!plan?.pending.isNullOrEmpty()) item { io.github.yuuarr.flowcast.ui.plan.PendingPanel(plan!!.pending, onPostBill, onSkipBill) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -209,4 +212,42 @@ fun NameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit)
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Simpan") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
+}
+
+/** Transactions read from payment notifications, waiting for one tap to review. */
+@Composable
+private fun NotifPanel(
+    items: List<io.github.yuuarr.flowcast.data.NotifDraftEntity>, hidden: Boolean, onReview: () -> Unit, onDismiss: (Long) -> Unit,
+) {
+    io.github.yuuarr.flowcast.ui.Panel {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("🔔 Dari notifikasi", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${items.size} baru", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items.take(3).forEach { d ->
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.merchant ?: if (d.type == io.github.yuuarr.flowcast.core.model.TxType.INCOME) "Uang masuk" else "Pembayaran",
+                            style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("${d.app} · ${d.occurredAt.toLocalTime()}", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        if (hidden) "Rp•••••" else (if (d.type == io.github.yuuarr.flowcast.core.model.TxType.INCOME) "+" else "-") +
+                            io.github.yuuarr.flowcast.core.Rupiah.format(d.amount),
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(onClick = { onDismiss(d.id) }) { Text("Abaikan") }
+                }
+            }
+            if (items.size > 3) Text("+${items.size - 3} lagi", style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            androidx.compose.material3.Button(onClick = onReview, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Lime, contentColor = Brand.Ink)) {
+                Text("Tinjau & simpan (${items.size})", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }

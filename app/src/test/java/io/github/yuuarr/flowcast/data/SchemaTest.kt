@@ -10,5 +10,6 @@ class SchemaTest {
     fun schema_v1_exported() {
         assertTrue(File("schemas/io.github.yuuarr.flowcast.data.FlowcastDatabase/1.json").isFile)
         assertTrue(File("schemas/io.github.yuuarr.flowcast.data.FlowcastDatabase/2.json").isFile)
+        assertTrue(File("schemas/io.github.yuuarr.flowcast.data.FlowcastDatabase/3.json").isFile)
     }
 }

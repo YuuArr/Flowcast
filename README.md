@@ -27,6 +27,8 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 | **Budgets, bills, goals, debts** | Per-category budgets, monthly bills to confirm, savings goals with an ETA from your real pace, debts and loans |
 | **What-if simulator** | "What if I take a Rp1,5jt/month instalment?": balance projection for 3/6/12 months |
 | **Search and calendar** | Search all transactions (name, detail, `18rb`); month calendar tinted by daily spending |
+| **Record from notifications** | Opt-in: DANA/GoPay/OVO/bank payment notifications become drafts to review, read on the phone without AI |
+| **AI that knows your plan** | Ask AI and the monthly insight use your budgets and goals; AI budget suggestions; AI explains the what-if |
 | **Reminder, widget, share** | Optional daily reminder; home-screen widget with Quick add; share a receipt or text to Flowcast |
 | **Choice of AI** | Google Gemini (free tier) or Anthropic Claude (paid), with your own API key |
 
@@ -48,9 +50,13 @@ Rendered from the app's own code with demo data (`ScreenshotTest`):
 |---|---|---|
 | <img src="docs/screenshots/home_plan.png" width="240"> | <img src="docs/screenshots/plan_lower.png" width="240"> | <img src="docs/screenshots/whatif.png" width="240"> |
 
-| History calendar | | |
+| History calendar | Manual entry | Manual entry (dark) |
 |---|---|---|
-| <img src="docs/screenshots/history_calendar.png" width="240"> | | |
+| <img src="docs/screenshots/history_calendar.png" width="240"> | <img src="docs/screenshots/tx_edit.png" width="240"> | <img src="docs/screenshots/tx_edit_income_dark.png" width="240"> |
+
+| From notifications | AI budget suggestions | AI explains the what-if |
+|---|---|---|
+| <img src="docs/screenshots/home_notif.png" width="240"> | <img src="docs/screenshots/plan_ai_budgets.png" width="240"> | <img src="docs/screenshots/whatif_ai.png" width="240"> |
 
 ## Install
 
@@ -70,6 +76,8 @@ Every build is signed with the same key, so a newer APK installs over an older o
 - **Gemini free tier:** Google may use content sent on the free tier to improve its models. The app shows this before the first AI use.
   Use paid Gemini or Claude if you do not want that.
 - API keys are encrypted with an Android Keystore AES-GCM key and are never logged or included in the app or this repository.
+- Reading notifications is off until you turn it on and grant Android's notification access. Only the apps you tick are
+  read, on the phone, without AI; the notification text is dropped and only amount, direction, name and time wait for your review.
 - AI output is always a draft. Drafts with suspicious amounts, unknown categories or future dates are flagged and cannot be saved until fixed.
 
 ## Architecture
@@ -77,7 +85,7 @@ Every build is signed with the same key, so a newer APK installs over an older o
 ```
 app/  (Android, Jetpack Compose)
  ├─ ui/        screens + ViewModels (home, plan, history, wallets, entry, ask, summary, settings)
- ├─ notify/    daily reminder (WorkManager + notification)
+ ├─ notify/    daily reminder (WorkManager), payment-notification listener
  ├─ widget/    home-screen widget
  ├─ data/      Room database, DAOs, repository
  ├─ ai/        builds the provider chosen in Settings
@@ -124,7 +132,9 @@ Tab **Rencana** menghitung *batas aman belanja hari ini* sampai tanggal uang sak
 rutin, target tabungan, dan utang jatuh tempo disisihkan), anggaran per kategori, tagihan bulanan yang tinggal
 dikonfirmasi, target tabungan dengan perkiraan tanggal tercapai, utang/piutang, dan simulasi "bagaimana jika"
 (misalnya cicilan baru Rp1,5 juta per bulan). Ada juga pencarian dan kalender di Riwayat, pengingat harian,
-widget layar utama, dan "Bagikan ke Flowcast" dari galeri atau aplikasi lain.
+widget layar utama, "Bagikan ke Flowcast" dari galeri atau aplikasi lain, dan (opsional) catat otomatis dari
+notifikasi DANA/GoPay/OVO/bank yang dibaca di HP lalu ditinjau dulu. AI juga bisa membaca rencana untuk menjawab
+"amankah aku beli ini?", menyarankan anggaran, dan menjelaskan hasil simulasi.
 
 ## Credits
 

@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.foundation.background
 import io.github.yuuarr.flowcast.core.ai.FakeAiProvider
 import io.github.yuuarr.flowcast.core.model.Tx
@@ -82,9 +85,10 @@ class ScreenshotTest {
         }
     }
 
-    private fun shoot(name: String) {
+    private fun shoot(name: String, dialog: Boolean = false) {
         compose.waitForIdle()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val node = if (dialog) compose.onNode(androidx.compose.ui.test.isDialog()) else compose.onRoot()
+        val bitmap = node.captureToImage().asAndroidBitmap()
         val dir = File("build/screenshots").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -323,6 +327,69 @@ class ScreenshotTest {
         }
         compose.waitUntil(60_000) { vm.state.value.recent.size >= 5 && plan.state.value.loaded }
         shoot("home_plan")
+    }
+
+    @Test fun home_notif() {
+        demoPlans()
+        runBlocking {
+            listOf(
+                Triple("Pembayaran Berhasil", "Kamu berhasil membayar Rp32.000 ke Warung Padang Sederhana", LocalDateTime.of(2026, 12, 9, 12, 14)),
+                Triple("Dana Masuk", "Kamu menerima Rp50.000 dari Ayu", LocalDateTime.of(2026, 12, 9, 9, 2)),
+            ).forEach { (title, text, at) ->
+                t.repo.addNotifDraft(io.github.yuuarr.flowcast.notify.PaymentNotifications.draft("DANA", title, text, at)!!)
+            }
+        }
+        val vm = HomeViewModel(t.repo, t.clock)
+        val plan = planVm()
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    val p = plan.state.collectAsState().value
+                    val n = t.repo.notifDrafts().collectAsState(emptyList()).value
+                    HomeScreen(vm, {}, {}, {}, {}, {}, userName = "Rina", plan = p, notif = n)
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.recent.size >= 5 && plan.state.value.loaded }
+        compose.waitForIdle()
+        shoot("home_notif")
+    }
+
+    @Test fun whatif_ai() {
+        demoPlans()
+        val fake = FakeAiProvider(reply = "Dengan cicilan Rp1,5jt, saldomu turun pelan tapi masih positif sampai Juni 2027 " +
+            "(sisa sekitar Rp675rb). Ruangnya tipis: satu bulan boros saja bisa bikin minus.\n\n" +
+            "Saran: 1) Turunkan jajan Rp100rb/bulan. 2) Tunda setoran Laptop baru sampai cicilan lunas.")
+        val vm = io.github.yuuarr.flowcast.ui.plan.PlanViewModel(t.repo, MutableStateFlow(25), {}, t.clock, { fake }, MutableStateFlow(true))
+        compose.setContent {
+            FlowcastTheme(dark = false) { io.github.yuuarr.flowcast.ui.plan.WhatIfScreen(vm, {}, initialMonthly = "1,5jt") }
+        }
+        compose.waitUntil(60_000) { vm.state.value.loaded && vm.state.value.averages.months > 0 }
+        compose.waitForIdle()
+        vm.explainWhatIf(io.github.yuuarr.flowcast.core.Scenario(extraMonthlyExpense = 1_500_000, months = 6))
+        compose.waitUntil(60_000) { vm.state.value.ai.whatIf != null }
+        compose.onRoot().performTouchInput { swipeUp() }
+        shoot("whatif_ai")
+    }
+
+    @Test fun plan_ai_budgets() {
+        demoPlans()
+        val fake = FakeAiProvider(reply = """{"budgets":[
+            {"category":"Belanja","limit":900000,"reason":"rata-rata Rp1jt, kurangi sedikit"},
+            {"category":"Makan","limit":550000,"reason":"cukup untuk makan harian"},
+            {"category":"Minuman & Jajan","limit":60000,"reason":"jaga jajan tetap kecil"}]}""")
+        val vm = io.github.yuuarr.flowcast.ui.plan.PlanViewModel(t.repo, MutableStateFlow(25), {}, t.clock, { fake }, MutableStateFlow(true))
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.plan.PlanScreen(vm, {})
+                }
+            }
+        }
+        compose.waitUntil(60_000) { vm.state.value.loaded && vm.state.value.categoryAverages.isNotEmpty() }
+        vm.suggestBudgets()
+        compose.waitUntil(60_000) { vm.state.value.ai.budgets != null }
+        shoot("plan_ai_budgets", dialog = true)
     }
 
     @Test fun history_calendar() {

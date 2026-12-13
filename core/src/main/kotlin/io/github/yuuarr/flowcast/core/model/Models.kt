@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 enum class TxType { EXPENSE, INCOME, TRANSFER }
 
 /** Where a transaction came from; AI-made ones are always reviewed by the user first. */
-enum class TxSource { MANUAL, AI_TEXT, AI_PHOTO }
+enum class TxSource { MANUAL, AI_TEXT, AI_PHOTO, NOTIFICATION }
 
 data class Wallet(
     val id: Long,

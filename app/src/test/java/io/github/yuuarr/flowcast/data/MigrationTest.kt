@@ -48,7 +48,7 @@ class MigrationTest {
         }
     }
 
-    @Test fun v1_to_v2_keeps_data_and_adds_planning_tables() = runTest {
+    @Test fun v1_to_latest_keeps_data_and_adds_new_tables() = runTest {
         val file = context.getDatabasePath("migrate.db").apply { parentFile?.mkdirs(); delete() }
         createV1(file)
         val db = Room.databaseBuilder(context, FlowcastDatabase::class.java, file.absolutePath)
@@ -60,7 +60,8 @@ class MigrationTest {
             assertTrue(repo.budgets().first().isEmpty())
             assertTrue(repo.goals().first().isEmpty())
             assertTrue(repo.debts().first().isEmpty())
-            assertEquals(2, db.openHelper.readableDatabase.version)
+            assertTrue(repo.notifDrafts().first().isEmpty())
+            assertEquals(3, db.openHelper.readableDatabase.version)
         } finally {
             db.close()
         }

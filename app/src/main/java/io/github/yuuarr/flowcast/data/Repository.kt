@@ -180,6 +180,12 @@ class FlowcastRepository(private val db: FlowcastDatabase) {
     suspend fun deposit(goalId: Long, amount: Long, date: java.time.LocalDate): Long =
         db.plans().putDeposit(GoalDepositEntity(goalId = goalId, amount = amount, date = date))
 
+    /** Transactions read from notifications, waiting for review. */
+    fun notifDrafts(): Flow<List<NotifDraftEntity>> = db.notifs().observe()
+    suspend fun takeNotifDrafts(): List<NotifDraftEntity> = db.notifs().all().also { l -> db.notifs().delete(l.map { it.id }) }
+    suspend fun addNotifDraft(d: NotifDraftEntity): Boolean = db.notifs().insert(d) > 0
+    suspend fun dismissNotifDraft(id: Long) = db.notifs().delete(listOf(id))
+
     fun debts(): Flow<List<Debt>> = db.plans().observeDebts().map { l -> l.map { it.toModel() } }
     suspend fun saveDebt(d: Debt): Long = db.plans().putDebt(d.toEntity())
     suspend fun deleteDebt(id: Long) = db.plans().deleteDebt(id)

@@ -84,4 +84,16 @@ object QuickParse {
         // What the user typed becomes the transaction's name (what lists show); details stay empty.
         return DraftTx(type, amount, category, wallet, note.ifEmpty { null }, "", date, flagged = false, reason = null)
     }
+
+    /** Category name for a merchant/name (learned rules first, then keywords); null when nothing fits. */
+    fun guessCategory(name: String, type: TxType, ctx: AiContext): String? {
+        val hay = " ${name.lowercase()} "
+        ctx.rules.firstOrNull { it.keyword.isNotBlank() && hay.contains(it.keyword.lowercase()) }
+            ?.let { ctx.categoryNames[it.categoryId] }?.let { return it }
+        return if (type == TxType.INCOME) {
+            if (salaryWords.any { hay.contains(" $it ") }) ctx.categories.firstOrNull { it.startsWith("Gaji") } else null
+        } else {
+            keywords.firstOrNull { (cat, kws) -> cat in ctx.categories && kws.any { hay.contains(" $it ") } }?.first
+        }
+    }
 }

@@ -57,6 +57,7 @@ class TxDetailViewModel(private val repo: FlowcastRepository, private val id: Lo
                 TxSource.MANUAL -> "Dicatat manual"
                 TxSource.AI_TEXT -> "Teks + AI"
                 TxSource.AI_PHOTO -> "Foto + AI"
+                TxSource.NOTIFICATION -> "Dari notifikasi"
             },
         )
         _state.update { it.copy(detail = detail, missing = false) }

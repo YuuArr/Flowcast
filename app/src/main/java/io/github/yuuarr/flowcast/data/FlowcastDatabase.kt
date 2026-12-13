@@ -11,11 +11,12 @@ import androidx.room.TypeConverters
     entities = [
         WalletEntity::class, CategoryEntity::class, TxEntity::class, CategoryRuleEntity::class,
         BudgetEntity::class, RecurringEntity::class, GoalEntity::class, GoalDepositEntity::class, DebtEntity::class,
+        NotifDraftEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // v2 only adds tables, so Room can write the migration from the exported schemas.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // v2 and v3 only add tables, so Room can write the migrations from the exported schemas.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class, PlanConverters::class)
 abstract class FlowcastDatabase : RoomDatabase() {
@@ -24,6 +25,7 @@ abstract class FlowcastDatabase : RoomDatabase() {
     abstract fun transactions(): TxDao
     abstract fun rules(): RuleDao
     abstract fun plans(): PlanDao
+    abstract fun notifs(): NotifDao
 
     companion object {
         /** Hand-written migrations; empty while every version step is an [AutoMigration]. */

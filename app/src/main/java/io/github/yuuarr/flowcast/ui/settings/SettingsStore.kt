@@ -58,6 +58,31 @@ class SettingsStore(private val context: Context) {
         context.settings.edit { it[reminderKey] = enabled; it[reminderHourKey] = hour.coerceIn(0, 23) }
     }
 
+    private val notifKey = booleanPreferencesKey("notif_reader")
+    private val notifAppsKey = androidx.datastore.preferences.core.stringSetPreferencesKey("notif_apps")
+    private val notifSeenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("notif_seen")
+
+    /** Read payment notifications (off until the user turns it on and grants access). */
+    val notifReader: Flow<Boolean> = context.settings.data.map { it[notifKey] ?: false }
+    suspend fun setNotifReader(on: Boolean) { context.settings.edit { it[notifKey] = on } }
+
+    /** Apps whose notifications are read; the known e-wallets and banks until the user changes it. */
+    val notifApps: Flow<Set<String>> = context.settings.data.map {
+        it[notifAppsKey] ?: io.github.yuuarr.flowcast.core.ai.NotificationParser.KNOWN_APPS.keys
+    }
+    suspend fun setNotifApp(pkg: String, on: Boolean) {
+        context.settings.edit {
+            val now = it[notifAppsKey] ?: io.github.yuuarr.flowcast.core.ai.NotificationParser.KNOWN_APPS.keys
+            it[notifAppsKey] = if (on) now + pkg else now - pkg
+        }
+    }
+
+    /** Other apps that posted something with a Rupiah amount, offered in Settings (package names only). */
+    val notifSeen: Flow<Set<String>> = context.settings.data.map { it[notifSeenKey] ?: emptySet() }
+    suspend fun addNotifSeen(pkg: String) {
+        context.settings.edit { val now = it[notifSeenKey] ?: emptySet(); if (pkg !in now) it[notifSeenKey] = now + pkg }
+    }
+
     private val sharePlanKey = booleanPreferencesKey("share_plan_ai")
 
     /** Send the plan summary (budgets, goals, debts without names) along with Ask AI and the monthly insight. */
