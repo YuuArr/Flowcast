@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.1 — 2026-12-14
+
+Planning, notifications and a faster Ask AI.
 
 Security hardening:
 
@@ -11,9 +13,7 @@ Security hardening:
 - The API key field uses the password keyboard type, so the keyboard does not learn or suggest the key.
 - Restoring a backup refuses files over 50 MB instead of running out of memory.
 
-## v1.1 — 2026-12-14
-
-Planning, notifications and a faster Ask AI.
+Features and fixes:
 
 - Ask AI has no period picker any more. The app reads the period from the question on the phone (month
   names with or without a year, "bulan lalu", "minggu ini", "kemarin", "tahun ini", "3 bulan terakhir"…;
