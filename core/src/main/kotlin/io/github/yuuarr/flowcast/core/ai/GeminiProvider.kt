@@ -18,7 +18,13 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.delay
 import java.util.Base64
+
+/** Thinking budget (tokens) for short text answers: enough to reason, small enough to stay fast. */
+const val GEMINI_LIGHT_THINKING = 512
+
+private const val GEMINI_ATTEMPTS = 3
 
 /** Google Gemini over plain HTTP (`generateContent`). The key travels only in the `x-goog-api-key` header. */
 class GeminiProvider(
@@ -26,6 +32,8 @@ class GeminiProvider(
     private val model: String,
     private val baseUrl: HttpUrl = GEMINI_BASE_URL,
     private val client: OkHttpClient,
+    /** Pause before re-asking an overloaded server; tests pass 0. */
+    private val retryDelayMs: Long = 1_500,
 ) : AiProvider {
 
     override suspend fun extract(input: AiInput, ctx: AiContext): List<DraftTx> {
@@ -46,38 +54,48 @@ class GeminiProvider(
         }
         // Thinking makes a receipt take minutes on some models; reading one needs none. Models that
         // cannot turn it off answer 400, and then we ask again with the model's default.
-        val text = try {
-            generate(parts, json = true, thinking = false)
-        } catch (e: AiError.BadResponse) {
-            if (!e.detail.startsWith("HTTP 400") || !e.detail.contains("thinking", ignoreCase = true)) throw e
-            generate(parts, json = true, thinking = null)
-        }
-        return Drafts.fromJson(text, ctx, ctx.rules, ctx.categoryNames)
+        return Drafts.fromJson(withThinking(parts, json = true, budget = 0), ctx, ctx.rules, ctx.categoryNames)
     }
 
+    // Short answers need little thinking. Thinking models stay silent until they finish, and with
+    // their default (often minutes) the request hit the read timeout; a small budget keeps them quick.
     override suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String =
-        generate(buildJsonArray { add(textPart(Prompts.answer(question, periodLabel, txs, ctx))) }, json = false)
+        withThinking(buildJsonArray { add(textPart(Prompts.answer(question, periodLabel, txs, ctx))) }, json = false)
 
     override suspend fun insight(summary: MonthSummary, plan: String?): String =
-        generate(buildJsonArray { add(textPart(Prompts.insight(summary, plan))) }, json = false)
+        withThinking(buildJsonArray { add(textPart(Prompts.insight(summary, plan))) }, json = false)
 
     override suspend fun complete(prompt: String): String =
-        generate(buildJsonArray { add(textPart(prompt)) }, json = false)
+        withThinking(buildJsonArray { add(textPart(prompt)) }, json = false)
 
-    /** [thinking] false asks for no thinking; null leaves the model's default. */
-    private suspend fun generate(parts: JsonArray, json: Boolean, thinking: Boolean? = null): String {
+    /**
+     * Asks with a thinking [budget] (0 = none). Models that reject that budget answer 400, and then
+     * we ask again with the model's default.
+     */
+    private suspend fun withThinking(parts: JsonArray, json: Boolean, budget: Int = GEMINI_LIGHT_THINKING): String =
+        try {
+            generate(parts, json, budget)
+        } catch (e: AiError.BadResponse) {
+            if (!e.detail.startsWith("HTTP 400") || !e.detail.contains("thinking", ignoreCase = true)) throw e
+            generate(parts, json, null)
+        }
+
+    /** [thinkingBudget] null leaves the model's default. */
+    private suspend fun generate(parts: JsonArray, json: Boolean, thinkingBudget: Int?): String {
         val body = buildJsonObject {
             putJsonArray("contents") { add(buildJsonObject { put("role", "user"); put("parts", parts) }) }
-            if (json) putJsonObject("generationConfig") {
-                put("responseMimeType", "application/json")
-                put("responseSchema", Prompts.geminiSchema)
-                if (thinking == false) putJsonObject("thinkingConfig") { put("thinkingBudget", 0) }
+            if (json || thinkingBudget != null) putJsonObject("generationConfig") {
+                if (json) {
+                    put("responseMimeType", "application/json")
+                    put("responseSchema", Prompts.geminiSchema)
+                }
+                if (thinkingBudget != null) putJsonObject("thinkingConfig") { put("thinkingBudget", thinkingBudget) }
             }
         }
         val url = baseUrl.newBuilder().addPathSegments("v1beta/models").addPathSegment("$model:generateContent").build()
         val request = Request.Builder().url(url).header("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
-        val text = geminiCall(client, request, apiKey)
+        val text = callWithRetry(request)
 
         val root = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrElse { throw AiError.BadResponse("respons bukan JSON") }
         if (root.obj("promptFeedback")?.get("blockReason") != null) throw AiError.Refused
@@ -89,6 +107,18 @@ class GeminiProvider(
             .mapNotNull { (it as? JsonObject)?.get("text") as? JsonPrimitive }.joinToString("") { it.content }
         if (out.isBlank()) throw AiError.BadResponse("jawaban kosong ($finish)")
         return out.trim()
+    }
+
+    /** "Model overloaded" (5xx) is common and short-lived: ask up to [GEMINI_ATTEMPTS] times, then report [AiError.Busy]. */
+    private suspend fun callWithRetry(request: Request): String {
+        repeat(GEMINI_ATTEMPTS - 1) { attempt ->
+            try {
+                return geminiCall(client, request, apiKey)
+            } catch (e: AiError.Busy) {
+                delay(retryDelayMs * (attempt + 1))
+            }
+        }
+        return geminiCall(client, request, apiKey)
     }
 
     private fun textPart(text: String) = buildJsonObject { put("text", text) }

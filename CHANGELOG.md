@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- AI answers no longer fail for taking too long:
+  - Gemini thinks lightly (512-token budget) for Ask AI, insights and plan helpers, and falls back to the
+    model's default when a model rejects the budget.
+  - Claude answers at low effort with a 2,048-token cap; one retry instead of two.
+  - An overloaded server (5xx) is retried up to 3 times and then reported as "Server AI sedang sibuk".
+  - The wait per request is 100 s (was 60 s).
+- New app icon (adaptive, with a monochrome layer for themed icons), also used for the reminder notification.
+- CI artifact is now `Flowcast` with `Flowcast.apk` inside (was `flowcast-debug-apk` / `app-debug.apk`).
 - Fix: "Saran anggaran dari AI" did nothing for new users. It now works from this month's records (projected to a
   full month) until there are full months of data, and shows the AI privacy notice instead of a silent error.
   Same notice for "Jelaskan dengan AI".

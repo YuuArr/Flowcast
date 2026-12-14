@@ -23,7 +23,7 @@ class GeminiProviderTest {
     private val server = MockWebServer().apply { start() }
     private val key = "test-gemini-key-not-real-1234567890"
     private val client = OkHttpClient()
-    private val provider = GeminiProvider(key, "gemini-test", server.url("/"), client)
+    private val provider = GeminiProvider(key, "gemini-test", server.url("/"), client, retryDelayMs = 0)
     private val ctx = AiContext(LocalDate.of(2026, 12, 9), listOf("Makan", "Lainnya"), listOf("Tunai", "DANA"))
 
     @After fun tearDown() = server.shutdown()
@@ -77,14 +77,34 @@ class GeminiProviderTest {
         assertThrows(AiError.Timeout::class.java) { runBlocking { p.extract(AiInput.Text("x"), ctx) } }
     }
 
-    @Test fun extract_turns_thinking_off_answer_does_not() = runBlocking {
+    @Test fun extract_turns_thinking_off_text_answers_think_lightly() = runBlocking {
         server.enqueue(candidate(okDraft))
         provider.extract(AiInput.Text("makan 15rb"), ctx)
         val gen = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["generationConfig"]!!.jsonObject
         assertEquals("0", gen["thinkingConfig"]!!.jsonObject["thinkingBudget"]!!.jsonPrimitive.content)
         server.enqueue(candidate("ok"))
         provider.answer("?", "Bulan ini", emptyList(), ctx)
-        assertFalse(server.takeRequest().body.readUtf8().contains("thinking"))
+        val gen2 = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["generationConfig"]!!.jsonObject
+        assertEquals("$GEMINI_LIGHT_THINKING", gen2["thinkingConfig"]!!.jsonObject["thinkingBudget"]!!.jsonPrimitive.content)
+        assertFalse(gen2.containsKey("responseMimeType"))
+    }
+
+    @Test fun text_answer_falls_back_to_default_thinking_when_budget_rejected() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"code":400,"message":"thinking_budget is not supported by this model.","status":"INVALID_ARGUMENT"}}"""))
+        server.enqueue(candidate("jawaban"))
+        assertEquals("jawaban", provider.complete("halo"))
+        server.takeRequest()
+        assertFalse(server.takeRequest().body.readUtf8().contains("thinkingConfig"))
+    }
+
+    @Test fun overloaded_server_is_retried_then_reported_as_Busy() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":{"code":503,"message":"The model is overloaded."}}"""))
+        server.enqueue(candidate("berhasil"))
+        assertEquals("berhasil", provider.complete("halo"))
+        assertEquals(2, server.requestCount)
+        repeat(3) { server.enqueue(MockResponse().setResponseCode(503)) }
+        assertThrows(AiError.Busy::class.java) { runBlocking { provider.complete("halo") } }
+        assertEquals(5, server.requestCount)
     }
 
     @Test fun retries_without_thinking_when_model_rejects_it() = runBlocking {
@@ -122,7 +142,7 @@ class GeminiProviderTest {
         server.enqueue(candidate(okDraft))
         provider.extract(AiInput.Text("x"), ctx)
         assertFalse("key must not be in the URL", server.takeRequest().requestUrl.toString().contains(key))
-        server.enqueue(MockResponse().setResponseCode(500).setBody("boom $key"))
+        server.enqueue(MockResponse().setResponseCode(418).setBody("boom $key"))
         val e = runCatching { provider.extract(AiInput.Text("x"), ctx) }.exceptionOrNull()!!
         assertFalse(e.toString().contains(key))
         assertFalse((e as AiError.BadResponse).detail.contains(key))

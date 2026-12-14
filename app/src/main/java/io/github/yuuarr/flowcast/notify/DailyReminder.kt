@@ -1,5 +1,6 @@
 package io.github.yuuarr.flowcast.notify
 
+import io.github.yuuarr.flowcast.R
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -66,7 +67,7 @@ object DailyReminder {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(message.title)
             .setContentText(message.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message.body))

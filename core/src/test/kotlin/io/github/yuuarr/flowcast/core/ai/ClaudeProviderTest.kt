@@ -74,4 +74,27 @@ class ClaudeProviderTest {
         assertFalse(d.flagged)
         assertFalse(provider.toString().contains(key))
     }
+
+    @Test fun asks_for_low_effort_and_a_short_answer() = runBlocking {
+        server.enqueue(message("ok"))
+        provider.answer("?", "Bulan ini", emptyList(), ctx)
+        val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("low", body["output_config"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
+        assertTrue(body["max_tokens"]!!.jsonPrimitive.content.toInt() <= 4096)
+    }
+
+    @Test fun drops_effort_when_the_model_rejects_it() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setHeader("content-type", "application/json")
+            .setBody("""{"type":"error","error":{"type":"invalid_request_error","message":"This model does not support the effort parameter."}}"""))
+        server.enqueue(message("jawaban"))
+        assertEquals("jawaban", provider.complete("halo"))
+        server.takeRequest()
+        assertFalse(server.takeRequest().body.readUtf8().contains("effort"))
+    }
+
+    @Test fun overloaded_maps_to_Busy() {
+        server.enqueue(MockResponse().setResponseCode(529).setHeader("content-type", "application/json")
+            .setBody("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"""))
+        assertThrows(AiError.Busy::class.java) { runBlocking { provider.complete("halo") } }
+    }
 }

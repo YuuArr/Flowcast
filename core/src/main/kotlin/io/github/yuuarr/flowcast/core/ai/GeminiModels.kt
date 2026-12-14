@@ -44,6 +44,7 @@ internal suspend fun geminiCall(client: OkHttpClient, request: Request, apiKey: 
             r.code == 429 -> throw AiError.RateLimited
             r.code == 401 || r.code == 403 -> throw AiError.Unauthorized
             r.code == 400 && text.contains("API_KEY_INVALID") -> throw AiError.Unauthorized
+            r.code in 500..599 -> throw AiError.Busy
             !r.isSuccessful -> throw AiError.BadResponse("HTTP ${r.code}: ${text.replace(apiKey, "***").take(200)}")
         }
         text

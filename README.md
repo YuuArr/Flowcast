@@ -111,7 +111,7 @@ Requirements: JDK 21 and the Android SDK (platform 37.1).
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/`. CI runs the same command on every push and uploads the APK as an artifact;
+The debug APK is written to `app/build/outputs/apk/debug/`. CI runs the same command on every push and uploads the APK as the `Flowcast` artifact (`Flowcast.apk`);
 publishing a GitHub release attaches a release APK.
 
 ## Tech stack

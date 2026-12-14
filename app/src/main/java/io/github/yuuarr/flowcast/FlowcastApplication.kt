@@ -23,7 +23,13 @@ class FlowcastApplication : Application() {
     val settings by lazy { SettingsStore(this) }
     val vault by lazy { KeyVault(this) }
     val http: OkHttpClient by lazy {
-        OkHttpClient.Builder().connectTimeout(Duration.ofSeconds(20)).readTimeout(Duration.ofSeconds(60)).build()
+        // Thinking models send nothing until the answer is ready, so the read timeout is the wait for
+        // the whole answer; 60 s cut off slow but healthy replies. callTimeout caps one attempt.
+        OkHttpClient.Builder()
+            .connectTimeout(Duration.ofSeconds(20))
+            .readTimeout(Duration.ofSeconds(100))
+            .callTimeout(Duration.ofSeconds(120))
+            .build()
     }
     val ai by lazy { AiFactory(settings, vault, http) }
 

@@ -4,6 +4,7 @@ import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.JsonValue
 import com.anthropic.errors.AnthropicIoException
+import com.anthropic.errors.BadRequestException
 import com.anthropic.errors.PermissionDeniedException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.UnauthorizedException
@@ -34,12 +35,14 @@ class ClaudeProvider(
     apiKey: String,
     private val model: String = "claude-opus-5-5",
     baseUrl: String? = null,
-    maxRetries: Int = 2,
+    maxRetries: Int = 1,
 ) : AiProvider {
+    // One retry (overload, dropped connection) at most: with two retries a slow model kept the
+    // user waiting for minutes before an error.
     private val client: AnthropicClient = AnthropicOkHttpClient.builder()
         .apiKey(apiKey)
         .maxRetries(maxRetries)
-        .timeout(Duration.ofSeconds(120))
+        .timeout(Duration.ofSeconds(90))
         .apply { if (baseUrl != null) baseUrl(baseUrl) }
         .build()
 
@@ -56,40 +59,63 @@ class ClaudeProvider(
                 BetaContentBlockParam.ofText("Baca transaksi dari gambar ini." + (input.hint?.let { " Keterangan pengguna: $it" } ?: "")),
             )
         }
-        val params = base(Prompts.extraction(ctx))
-            .addUserMessageOfContentBlockParams(blocks)
-            .outputConfig(
-                BetaOutputConfig.builder().format(
-                    BetaJsonOutputFormat.builder().schema(
-                        BetaJsonOutputFormat.Schema.builder().apply {
-                            Prompts.claudeSchema.forEach { (k, v) -> putAdditionalProperty(k, JsonValue.from(v.toPlain())) }
-                        }.build(),
-                    ).build(),
-                ).build(),
-            )
-            .build()
-        return Drafts.fromJson(send(params), ctx, ctx.rules, ctx.categoryNames)
+        val format = BetaJsonOutputFormat.builder().schema(
+            BetaJsonOutputFormat.Schema.builder().apply {
+                Prompts.claudeSchema.forEach { (k, v) -> putAdditionalProperty(k, JsonValue.from(v.toPlain())) }
+            }.build(),
+        ).build()
+        return Drafts.fromJson(
+            send(8_000, format) { addSystemMessage(Prompts.extraction(ctx)).addUserMessageOfContentBlockParams(blocks) },
+            ctx, ctx.rules, ctx.categoryNames,
+        )
     }
 
     override suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String =
-        send(base(null).addUserMessage(Prompts.answer(question, periodLabel, txs, ctx)).build())
+        send(TEXT_TOKENS) { addUserMessage(Prompts.answer(question, periodLabel, txs, ctx)) }
 
     override suspend fun insight(summary: MonthSummary, plan: String?): String =
-        send(base(null).addUserMessage(Prompts.insight(summary, plan)).build())
+        send(TEXT_TOKENS) { addUserMessage(Prompts.insight(summary, plan)) }
 
     override suspend fun complete(prompt: String): String =
-        send(base(null).addUserMessage(prompt).build())
+        send(TEXT_TOKENS) { addUserMessage(prompt) }
 
-    private fun base(system: String?) = MessageCreateParams.builder()
-        .model(model)
-        .maxTokens(16_000)
-        .fallbacksDefault()
-        .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
-        .apply { if (system != null) addSystemMessage(system) }
+    /**
+     * Low effort keeps answers quick; the app's prompts are short and the numbers are already summed.
+     * A model without the effort setting answers 400, and then we ask again without it.
+     */
+    private suspend fun send(
+        maxTokens: Long,
+        format: BetaJsonOutputFormat? = null,
+        content: MessageCreateParams.Builder.() -> MessageCreateParams.Builder,
+    ): String {
+        fun params(effort: Boolean) = MessageCreateParams.builder()
+            .model(model)
+            .maxTokens(maxTokens)
+            .fallbacksDefault()
+            .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
+            .content()
+            .apply {
+                if (effort || format != null) outputConfig(
+                    BetaOutputConfig.builder()
+                        .apply { if (effort) effort(BetaOutputConfig.Effort.LOW) }
+                        .apply { if (format != null) format(format) }
+                        .build(),
+                )
+            }
+            .build()
+        return try {
+            send(params(effort = true))
+        } catch (e: BadRequestException) {
+            if (e.message?.contains("effort", ignoreCase = true) != true) throw AiError.BadResponse("HTTP 400")
+            send(params(effort = false))
+        }
+    }
 
     private suspend fun send(params: MessageCreateParams): String = withContext(Dispatchers.IO) {
         val message = try {
             client.beta().messages().create(params)
+        } catch (e: BadRequestException) {
+            throw e
         } catch (e: RateLimitException) {
             throw AiError.RateLimited
         } catch (e: UnauthorizedException) {
@@ -99,7 +125,7 @@ class ClaudeProvider(
         } catch (e: AnthropicIoException) {
             throw ioError(e)
         } catch (e: AnthropicServiceException) {
-            throw AiError.BadResponse("HTTP ${e.statusCode()}")
+            throw if (e.statusCode() >= 500) AiError.Busy else AiError.BadResponse("HTTP ${e.statusCode()}")
         }
         if (message.stopReason().orElse(null) == BetaStopReason.REFUSAL) throw AiError.Refused
         val text = message.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("")
@@ -108,6 +134,11 @@ class ClaudeProvider(
     }
 
     override fun toString() = "ClaudeProvider(model=$model)"
+
+    private companion object {
+        /** Ask AI, insights and plan helpers answer in a few sentences. */
+        const val TEXT_TOKENS = 2_048L
+    }
 }
 
 /** kotlinx JSON → plain Kotlin values that the SDK's JsonValue.from understands. */

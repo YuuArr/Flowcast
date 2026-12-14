@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flowcast mark: a money flow that rises into a forecast arrow, with an AI sparkle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:translateY="4">
+        <path
+            android:pathData="M30,66 C38,52 46,52 52,62 S66,72 76,44"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M64,42 L77,41 L78,54"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M38,30 Q39.5,36.5 46,38 Q39.5,39.5 38,46 Q36.5,39.5 30,38 Q36.5,36.5 38,30 Z"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>
