@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1 — 2026-12-14
+
+- Fix: the v1.1 release APK would not install over a CI build ("App not installed"). Its versionCode was 1
+  because each workflow numbered its runs from 1. The versionCode is now the commit time in minutes, the
+  same for CI and Release builds of a commit, and it always grows.
+
 ## v1.1 — 2026-12-14
 
 Planning, notifications and a faster Ask AI.

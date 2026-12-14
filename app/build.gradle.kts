@@ -9,6 +9,10 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+fun commitMinutes(): Int = runCatching {
+    providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong() / 60
+}.getOrDefault(0L).toInt().coerceAtLeast(1)
+
 android {
     namespace = "io.github.yuuarr.flowcast"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -17,9 +21,11 @@ android {
         applicationId = "io.github.yuuarr.flowcast"
         minSdk = 26
         targetSdk = 37
-        // Each CI run gets a higher versionCode, so a newer APK always installs over an older one.
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.1.0"
+        // versionCode = minutes since 1970 of the commit being built. It grows with every commit and is
+        // the same for the CI and Release builds of one commit, so any newer APK installs over an older
+        // one. (Run numbers did not work: each workflow counts from 1, so a release APK was "older".)
+        versionCode = commitMinutes()
+        versionName = "1.1.1"
     }
 
     // A project-only key, committed on purpose: it is not a secret (the app is not on the
