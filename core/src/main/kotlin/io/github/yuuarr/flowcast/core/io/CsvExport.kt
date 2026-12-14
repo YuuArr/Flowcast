@@ -23,16 +23,24 @@ fun exportCsv(txs: List<Tx>, wallets: List<Wallet>, categories: List<Category>):
                 tx.occurredAt.format(CSV_DATE),
                 when (tx.type) { TxType.EXPENSE -> "Pengeluaran"; TxType.INCOME -> "Pemasukan"; TxType.TRANSFER -> "Transfer" },
                 tx.amount.toString(),
-                walletName[tx.walletId].orEmpty(),
-                tx.toWalletId?.let { walletName[it] }.orEmpty(),
-                tx.categoryId?.let { categoryName[it] }.orEmpty(),
-                tx.note,
-                tx.merchant.orEmpty(),
+                text(walletName[tx.walletId].orEmpty()),
+                text(tx.toWalletId?.let { walletName[it] }.orEmpty()),
+                text(tx.categoryId?.let { categoryName[it] }.orEmpty()),
+                text(tx.note),
+                text(tx.merchant.orEmpty()),
             ).joinTo(this, ",") { csvField(it) }
             append("\r\n")
         }
     }
 }
+
+/**
+ * Free text that starts like a formula (= + - @, tab, CR) gets a leading apostrophe, so Excel and
+ * Sheets show it as text instead of running it (CSV injection). Names can come from notifications
+ * and shared text, not only from the user.
+ */
+private fun text(value: String): String =
+    if (value.isNotEmpty() && value[0] in "=+-@\t\r") "'$value" else value
 
 private fun csvField(value: String): String =
     if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value

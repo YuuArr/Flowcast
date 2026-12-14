@@ -100,6 +100,19 @@ private suspend fun Context.write(uri: Uri, text: String) = withContext(Dispatch
     contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
 }
 
+private const val MAX_BACKUP_BYTES = 50 * 1024 * 1024
+
 private suspend fun Context.read(uri: Uri): String = withContext(Dispatchers.IO) {
-    contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+    contentResolver.openInputStream(uri)!!.use { input ->
+        // A real backup of years of data is a few MB; refuse anything far bigger instead of running out of memory.
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            require(out.size() <= MAX_BACKUP_BYTES) { "berkas terlalu besar untuk cadangan Flowcast" }
+        }
+        out.toString(Charsets.UTF_8.name())
+    }
 }

@@ -19,6 +19,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yuuarr.flowcast.ai.CLAUDE_MODELS
@@ -66,6 +68,8 @@ fun AiSection(store: SettingsStore, vault: KeyVault, http: OkHttpClient) {
             keyText, { keyText = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(if (hasKey) "Ganti API key" else "Tempel API key") },
             visualTransformation = PasswordVisualTransformation(),
+            // Password type: the keyboard does not learn, suggest or sync what is typed here.
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = keyText.isNotBlank(), onClick = {

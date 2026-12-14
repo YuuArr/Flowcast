@@ -53,4 +53,8 @@ per app, amount and minute) until the user reviews them.
   transactions and learned rules. `allowBackup=false`; users back up explicitly to a file they choose.
 - API keys: AES-256-GCM with a non-exportable Android Keystore key; only ciphertext is stored (DataStore).
 - App lock: `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`; locks on cold start and after 60 s in the background.
+- Inputs from other apps are treated as untrusted. Shared images must be `content://` URIs that another app
+  serves, and shared text is capped at 1,000 characters. Notification text is parsed and then dropped.
+  CSV export neutralises formula-like text, and backups over 50 MB are refused.
+- The API key field uses the password keyboard type, so keyboards do not learn the key.
 - All APKs are signed with a committed debug-strength key so updates install over older versions (see `app/build.gradle.kts`).

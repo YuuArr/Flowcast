@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Security hardening:
+
+- CSV export: text that starts like a spreadsheet formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so
+  Excel and Sheets show it instead of running it. Names can come from notifications or shared text.
+- "Bagikan ke Flowcast" only accepts images that another app serves (`content://`). A `file://` path or a URI of
+  Flowcast's own provider is ignored, so another app cannot make Flowcast read its own private files.
+- The API key field uses the password keyboard type, so the keyboard does not learn or suggest the key.
+- Restoring a backup refuses files over 50 MB instead of running out of memory.
+
 ## v1.1 — 2026-12-14
 
 Planning, notifications and a faster Ask AI.
