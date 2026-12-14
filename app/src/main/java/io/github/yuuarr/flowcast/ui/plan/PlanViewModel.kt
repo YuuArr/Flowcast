@@ -65,6 +65,10 @@ data class PlanState(
     val error: String? = null,
     /** Average monthly spending per expense category name (last 3 full months). */
     val categoryAverages: Map<String, Long> = emptyMap(),
+    /** True when [categoryAverages] is this month so far, projected to the whole month (no full month of data yet). */
+    val averagesEstimated: Boolean = false,
+    /** Monthly income/expense behind [categoryAverages] (projected when estimated). */
+    val budgetBasis: MonthlyAverages = MonthlyAverages(0, 0, 0),
     val ai: PlanAiState = PlanAiState(),
 )
 
@@ -74,6 +78,8 @@ data class PlanAiState(
     val error: String? = null,
     val budgets: List<PlanAi.BudgetSuggestion>? = null,
     val whatIf: String? = null,
+    /** The AI privacy notice must be accepted first; the request runs right after. */
+    val needsNotice: Boolean = false,
 )
 
 internal data class Base(
@@ -97,7 +103,9 @@ class PlanViewModel(
     private val clock: Clock,
     private val ai: suspend () -> AiProvider = { throw AiError.NoKey },
     private val noticeAck: Flow<Boolean> = flowOf(true),
+    private val ackNotice: suspend () -> Unit = {},
 ) : ViewModel() {
+    private var afterNotice: (() -> Unit)? = null
     private val error = MutableStateFlow<String?>(null)
     private val aiState = MutableStateFlow(PlanAiState())
 
@@ -194,13 +202,22 @@ class PlanViewModel(
 
     fun clearAi() { aiState.value = PlanAiState() }
 
-    /** Runs one AI helper: checks the privacy notice, shows progress, turns failures into a message. */
-    private fun runAi(block: suspend (AiProvider) -> PlanAiState) {
+    fun acceptAiNotice() {
+        aiState.value = PlanAiState()
+        val next = afterNotice
+        afterNotice = null
+        viewModelScope.launch { ackNotice(); next?.invoke() }
+    }
+
+    fun dismissAiNotice() { afterNotice = null; aiState.value = PlanAiState() }
+
+    /** Runs one AI helper: asks for the privacy notice first, shows progress, turns failures into a message. */
+    private fun runAi(retry: () -> Unit, block: suspend (AiProvider) -> PlanAiState) {
         if (aiState.value.busy) return
         aiState.value = PlanAiState(busy = true)
         viewModelScope.launch {
             aiState.value = try {
-                if (!noticeAck.first()) PlanAiState(error = "Setujui pemberitahuan AI dulu: buka \"Tambah cepat\" lalu kirim satu catatan.")
+                if (!noticeAck.first()) { afterNotice = retry; PlanAiState(needsNotice = true) }
                 else block(ai())
             } catch (e: AiError) {
                 PlanAiState(error = e.message)
@@ -214,11 +231,13 @@ class PlanViewModel(
     fun suggestBudgets() {
         val s = state.value
         if (s.categoryAverages.isEmpty()) {
-            aiState.value = PlanAiState(error = "Belum ada pengeluaran 3 bulan terakhir untuk dijadikan dasar.")
+            aiState.value = PlanAiState(error = "Belum ada pengeluaran yang dicatat. Catat beberapa dulu, lalu coba lagi.")
             return
         }
-        runAi { provider ->
-            val reply = provider.complete(PlanAi.budgetPrompt(s.categoryAverages, s.averages))
+        runAi(::suggestBudgets) { provider ->
+            val basis = if (s.averagesEstimated) "Perkiraan sebulan penuh, dihitung dari ${s.today.dayOfMonth} hari pertama bulan ini" +
+                " (pengguna baru mulai mencatat; perkiraan dari ${s.today.dayOfMonth} hari)" else null
+            val reply = provider.complete(PlanAi.budgetPrompt(s.categoryAverages, s.budgetBasis, basis))
             val list = PlanAi.parseBudgets(reply, s.categories.map { it.name })
             if (list.isEmpty()) PlanAiState(error = "AI belum memberi saran yang bisa dipakai, coba lagi.")
             else PlanAiState(budgets = list)
@@ -234,7 +253,7 @@ class PlanViewModel(
     fun explainWhatIf(scenario: Scenario) {
         val s = state.value
         val projection = whatIf(scenario)
-        runAi { provider -> PlanAiState(whatIf = provider.complete(PlanAi.whatIfPrompt(scenario, projection, s.brief())).trim()) }
+        runAi({ explainWhatIf(scenario) }) { provider -> PlanAiState(whatIf = provider.complete(PlanAi.whatIfPrompt(scenario, projection, s.brief())).trim()) }
     }
 
     /** Projects the coming months from today's balance and the last three months' averages. */
@@ -282,9 +301,30 @@ internal fun buildPlan(b: Base, p: PlanData, err: String?, today: LocalDate): Pl
         categories = b.categories.filter { it.type == TxType.EXPENSE && !it.internal },
         allCategories = b.categories.filter { !it.internal },
         error = err,
-        categoryAverages = Planning.categoryAverages(b.txs, today)
-            .mapNotNull { (id, v) -> names[id]?.takeIf { !it.internal }?.let { it.name to v } }
-            .sortedByDescending { it.second }.toMap(),
+    ).withBudgetBasis(b.txs, names)
+}
+
+/**
+ * Per-category monthly spending for AI budget suggestions: the last 3 full months, or, for someone who
+ * only started this month, this month so far projected to the whole month.
+ */
+private fun PlanState.withBudgetBasis(txs: List<io.github.yuuarr.flowcast.core.model.Tx>, names: Map<Long, Category>): PlanState {
+    fun named(m: Map<Long, Long>) = m.mapNotNull { (id, v) -> names[id]?.takeIf { !it.internal }?.let { it.name to v } }
+        .sortedByDescending { it.second }.toMap()
+    val full = named(Planning.categoryAverages(txs, today))
+    if (full.isNotEmpty()) return copy(categoryAverages = full, budgetBasis = averages)
+    val month = YearMonth.from(today)
+    val scale = { v: Long -> v * month.lengthOfMonth() / today.dayOfMonth }
+    val thisMonth = txs.filter { YearMonth.from(it.occurredAt) == month && !it.isAdjustment }
+    val perCategory = thisMonth.filter { it.type == TxType.EXPENSE && it.categoryId != null }
+        .groupBy { it.categoryId!! }.mapValues { (_, l) -> scale(l.sumOf { it.amount }) }
+    return copy(
+        categoryAverages = named(perCategory), averagesEstimated = perCategory.isNotEmpty(),
+        budgetBasis = MonthlyAverages(
+            // Income usually arrives once a month, so it is not scaled up.
+            thisMonth.filter { it.type == TxType.INCOME }.sumOf { it.amount },
+            scale(thisMonth.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }), 0,
+        ),
     )
 }
 

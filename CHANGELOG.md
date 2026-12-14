@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: "Saran anggaran dari AI" did nothing for new users. It now works from this month's records (projected to a
+  full month) until there are full months of data, and shows the AI privacy notice instead of a silent error.
+  Same notice for "Jelaskan dengan AI".
+- Home: "Tambah cepat" moved to the far right of the round actions.
 - **Catat dari notifikasi** (Settings → Catat dari notifikasi, off by default): payment notifications from DANA,
   GoPay, OVO, ShopeePay, LinkAja and the main bank apps are read on the phone (no AI) and wait on Home under
   "Dari notifikasi" with "Tinjau & simpan" or "Abaikan". Promos, OTP codes, balance info and top-ups are ignored;

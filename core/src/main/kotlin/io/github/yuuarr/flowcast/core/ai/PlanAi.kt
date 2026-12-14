@@ -85,9 +85,10 @@ data class PlanBrief(
 object PlanAi {
     data class BudgetSuggestion(val category: String, val limit: Long, val reason: String)
 
-    fun budgetPrompt(perCategory: Map<String, Long>, averages: MonthlyAverages): String = """
+    /** [basis] replaces the "average of N months" line when the numbers are an estimate (e.g. a new user). */
+    fun budgetPrompt(perCategory: Map<String, Long>, averages: MonthlyAverages, basis: String? = null): String = """
         Kamu membantu pengguna Indonesia menyusun anggaran bulanan per kategori pengeluaran.
-        Rata-rata ${averages.months} bulan terakhir: pemasukan ${Rupiah.format(averages.income)}, pengeluaran ${Rupiah.format(averages.expense)} per bulan.
+        ${basis ?: "Rata-rata ${averages.months} bulan terakhir"}: pemasukan ${Rupiah.format(averages.income)}, pengeluaran ${Rupiah.format(averages.expense)} per bulan.
         Pengeluaran rata-rata per kategori per bulan (dihitung aplikasi, jangan diubah):
         ${perCategory.entries.joinToString("\n") { "- ${it.key}: ${Rupiah.format(it.value)}" }}
         Usulkan batas per kategori yang realistis: total di bawah pemasukan, sisakan untuk menabung, kategori boros sedikit diturunkan.

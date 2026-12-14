@@ -69,6 +69,7 @@ fun PlanScreen(vm: PlanViewModel, onWhatIf: () -> Unit, modifier: Modifier = Mod
     var dialog by remember { mutableStateOf<PlanDialog?>(null) }
 
     s.ai.budgets?.let { list -> AiBudgetDialog(list, s, onApply = vm::applyBudgets, onDismiss = vm::clearAi) }
+    if (s.ai.needsNotice) AiNoticeDialog(vm::acceptAiNotice, vm::dismissAiNotice)
 
     LazyColumn(
         modifier.statusBarsPadding(), contentPadding = PaddingValues(16.dp),
@@ -82,7 +83,7 @@ fun PlanScreen(vm: PlanViewModel, onWhatIf: () -> Unit, modifier: Modifier = Mod
                 Column(Modifier.padding(bottom = 8.dp)) {
                     SectionHeader("Anggaran bulan ini", "Atur") { dialog = PlanDialog.Budget(null) }
                     if (s.budgets.isEmpty()) Hint("Batasi pengeluaran per kategori, misalnya Makan Rp800rb per bulan.")
-                    AiBudgetButton(s.ai, enabled = s.categoryAverages.isNotEmpty(), onClick = vm::suggestBudgets)
+                    AiBudgetButton(s.ai, s.averagesEstimated, onClick = vm::suggestBudgets)
                     s.budgets.forEach { b ->
                         Column(Modifier.fillMaxWidth().clickable { dialog = PlanDialog.Budget(b.category.id) }
                             .padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -345,9 +346,9 @@ private fun DebtPanel(debts: List<Debt>, onAdd: () -> Unit, onSettle: (Debt, Boo
 
 /** "✨ Saran anggaran AI" with its progress and error text. */
 @Composable
-private fun AiBudgetButton(ai: PlanAiState, enabled: Boolean, onClick: () -> Unit) {
+private fun AiBudgetButton(ai: PlanAiState, estimated: Boolean, onClick: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Surface(onClick = onClick, enabled = enabled && !ai.busy, shape = CircleShape, color = Brand.LimeSoft, contentColor = Brand.Ink) {
+        Surface(onClick = onClick, enabled = !ai.busy, shape = CircleShape, color = Brand.LimeSoft, contentColor = Brand.Ink) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (ai.busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Brand.Ink)
                 else Text("✨")
@@ -355,12 +356,22 @@ private fun AiBudgetButton(ai: PlanAiState, enabled: Boolean, onClick: () -> Uni
                     style = MaterialTheme.typography.labelLarge)
             }
         }
-        if (!enabled) Text("Butuh catatan pengeluaran 3 bulan terakhir.", style = MaterialTheme.typography.bodySmall,
+        if (estimated) Text("Belum ada sebulan penuh: AI memakai perkiraan dari catatan bulan ini.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         ai.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(top = 4.dp)) }
     }
 }
+
+/** The same privacy notice as Tambah cepat and Tanya AI; the request continues after "Saya mengerti". */
+@Composable
+internal fun AiNoticeDialog(onAccept: () -> Unit, onDismiss: () -> Unit) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Sebelum memakai AI") },
+    text = { Text(io.github.yuuarr.flowcast.ui.entry.AI_PRIVACY_NOTICE) },
+    confirmButton = { TextButton(onClick = onAccept) { Text("Saya mengerti") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+)
 
 /** Review the AI's budget suggestions; only the ticked ones are saved. */
 @Composable

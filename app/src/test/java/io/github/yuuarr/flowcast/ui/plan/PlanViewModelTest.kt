@@ -106,8 +106,9 @@ class PlanViewModelTest {
 
         // AI notice not accepted yet: nothing is sent.
         vm.suggestBudgets()
-        assertTrue(vm.state.awaitReal { it.ai.error != null }.ai.error!!.contains("pemberitahuan AI"))
+        assertTrue(vm.state.awaitReal { it.ai.needsNotice }.ai.needsNotice)
         assertTrue(fake.prompts.isEmpty())
+        vm.dismissAiNotice()
 
         ack.value = true
         vm.suggestBudgets()
@@ -127,5 +128,26 @@ class PlanViewModelTest {
         // Debts go out without the person's name.
         assertTrue(prompt.contains("Aku berutang Rp50.000"))
         assertTrue(!prompt.contains("Budi"))
+    }
+
+    @Test fun ai_budgets_work_for_a_new_user_and_ask_for_the_notice() = runTest {
+        // Only this month's data (today is 9 Dec): spending is projected to the whole month.
+        val dana = t.wallet("DANA")
+        t.repo.saveTx(Tx(0, TxType.EXPENSE, 90_000, dana, null, t.category("Makan"), "", null,
+            LocalDate.of(2026, 12, 3).atTime(12, 0), TxSource.MANUAL))
+        val fake = io.github.yuuarr.flowcast.core.ai.FakeAiProvider(
+            reply = """{"budgets":[{"category":"Makan","limit":300000,"reason":"cukup"}]}""")
+        val ack = MutableStateFlow(false)
+        val vm = PlanViewModel(t.repo, payday, { payday.value = it }, t.clock, { fake }, ack, { ack.value = true })
+        val s = vm.state.awaitReal { it.loaded && it.categoryAverages.isNotEmpty() }
+        assertEquals(310_000L, s.categoryAverages["Makan"]) // 90.000 in 9 days → 31 days
+        assertTrue(s.averagesEstimated)
+
+        vm.suggestBudgets()
+        assertTrue(vm.state.awaitReal { it.ai.needsNotice }.ai.needsNotice)
+        assertTrue(fake.prompts.isEmpty())
+        vm.acceptAiNotice()
+        assertEquals(300_000L, vm.state.awaitReal { it.ai.budgets != null }.ai.budgets!!.single().limit)
+        assertTrue(fake.prompts.single().contains("perkiraan dari 9 hari"))
     }
 }

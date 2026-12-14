@@ -91,9 +91,9 @@ fun HomeScreen(
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CircleAction("Catat", Icons.Filled.Edit, onAdd)
-                CircleAction("Tambah\ncepat", Icons.Filled.Add, onAi, highlight = true)
                 CircleAction("Tanya AI", Icons.Filled.Search, onAsk)
                 CircleAction("Laporan", Icons.Filled.DateRange, onSummary)
+                CircleAction("Tambah\ncepat", Icons.Filled.Add, onAi, highlight = true)
             }
         }
         item {

@@ -67,6 +67,7 @@ fun WhatIfScreen(vm: PlanViewModel, onBack: () -> Unit, initialMonthly: String =
     val projection = if (s.loaded && m != null && o != null && i != null)
         vm.whatIf(Scenario(extraMonthlyExpense = m, oneTimeCost = o, extraMonthlyIncome = i, months = months)) else null
 
+    if (s.ai.needsNotice) AiNoticeDialog(vm::acceptAiNotice, vm::dismissAiNotice)
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             title = { Text("Simulasi Bagaimana Jika") },

@@ -81,7 +81,7 @@ fun FlowcastApp(app: FlowcastApplication, settingsExtra: @Composable () -> Unit 
     val plan: io.github.yuuarr.flowcast.ui.plan.PlanViewModel = viewModel(factory = viewModelFactory {
         initializer {
             io.github.yuuarr.flowcast.ui.plan.PlanViewModel(repo, app.settings.payday, { app.settings.setPayday(it) }, clock,
-                { app.ai.current() }, app.settings.aiNoticeAck)
+                { app.ai.current() }, app.settings.aiNoticeAck, { app.settings.setAiNoticeAck() })
         }
     })
 
