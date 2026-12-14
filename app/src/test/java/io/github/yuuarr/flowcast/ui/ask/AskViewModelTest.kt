@@ -45,31 +45,48 @@ class AskViewModelTest {
 
     private fun askVm() = AskViewModel(t.repo, { fake }, ack, { ack.value = true }, t.clock)
 
-    @Test fun ask_sends_only_period_rows() = runTest {
+    @Test fun ask_reads_the_period_from_the_question() = runTest {
         expense(10_000, LocalDateTime.of(2026, 12, 8, 9, 0))   // this week (Mon 7 Dec – Wed 9 Dec)
         expense(20_000, LocalDateTime.of(2026, 12, 2, 9, 0))   // this month, last week
         expense(40_000, LocalDateTime.of(2026, 11, 20, 9, 0))  // last month
+        expense(75_000, LocalDateTime.of(2026, 1, 15, 9, 0))   // January
         val vm = askVm()
 
-        vm.setPeriod(AskPeriod.THIS_WEEK); vm.setQuestion("Berapa pengeluaranku?"); vm.ask()
+        vm.setQuestion("Berapa pengeluaranku minggu ini?"); vm.ask()
         vm.state.awaitReal { it.answer != null }
         assertEquals(listOf(10_000L), fake.answeredTxs.last().map { it.amount })
 
-        vm.setPeriod(AskPeriod.THIS_MONTH); vm.ask()
+        vm.setQuestion("Berapa pengeluaranku?"); vm.ask()   // no period named: this month
         vm.state.awaitReal { !it.busy && fake.answeredTxs.size == 2 }
         assertEquals(setOf(10_000L, 20_000L), fake.answeredTxs.last().map { it.amount }.toSet())
+        assertEquals("Desember 2026", vm.state.value.scope)
 
-        vm.setPeriod(AskPeriod.LAST_MONTH); vm.ask()
+        vm.setQuestion("Apa pengeluaran terbesar bulan Januari?"); vm.ask()
         vm.state.awaitReal { !it.busy && fake.answeredTxs.size == 3 }
-        assertEquals(listOf(40_000L), fake.answeredTxs.last().map { it.amount })
+        assertEquals(listOf(75_000L), fake.answeredTxs.last().map { it.amount })
+        assertEquals("Januari 2026", vm.state.value.scope)
         assertEquals("Kamu paling banyak jajan.", vm.state.value.answer)
+
+        // Every question also carries the whole history, month by month.
+        val history = fake.contexts.last().history!!
+        assertTrue(history, history.lines().first().startsWith("Januari 2026") && history.contains("Rp75.000"))
+        assertTrue(history, history.lines().last().startsWith("Desember 2026"))
     }
 
-    @Test fun empty_period_answers_locally() = runTest {
+    @Test fun long_periods_send_the_summary_instead_of_rows() = runTest {
+        repeat(AskViewModel.MAX_ROWS + 1) { i -> expense(1_000, LocalDateTime.of(2026, 1 + i % 11, 1 + i % 28, 9, 0)) }
+        val vm = askVm()
+        vm.setQuestion("Bulan apa aku paling boros tahun ini?"); vm.ask()
+        vm.state.awaitReal { it.answer != null }
+        assertTrue(fake.answeredTxs.single().isEmpty())
+        assertEquals(12, fake.contexts.single().history!!.lines().size)
+    }
+
+    @Test fun no_transactions_answers_locally() = runTest {
         val vm = askVm()
         vm.setQuestion("Berapa pengeluaranku?"); vm.ask()
         vm.state.awaitReal { it.answer != null }
-        assertEquals("Belum ada transaksi di periode ini.", vm.state.value.answer)
+        assertEquals("Belum ada transaksi yang dicatat.", vm.state.value.answer)
         assertTrue(fake.answeredTxs.isEmpty())
     }
 

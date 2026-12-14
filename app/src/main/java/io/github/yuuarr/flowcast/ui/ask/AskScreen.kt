@@ -32,9 +32,10 @@ import io.github.yuuarr.flowcast.ui.ChoiceRow
 import io.github.yuuarr.flowcast.ui.entry.AI_PRIVACY_NOTICE
 
 private val SUGGESTIONS = listOf(
-    "Pengeluaran terbesarku untuk apa?",
-    "Berapa total jajan dan minuman?",
-    "Hari apa aku paling boros?",
+    "Pengeluaran terbesarku bulan ini untuk apa?",
+    "Bulan apa aku paling boros tahun ini?",
+    "Bandingkan jajan bulan ini dan bulan lalu",
+    "Berapa habis untuk transportasi minggu ini?",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,17 +50,27 @@ fun AskScreen(vm: AskViewModel, onBack: () -> Unit) {
             Modifier.padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ChoiceRow(AskPeriod.entries, { it == s.period }, { it.label }, onSelect = vm::setPeriod)
             OutlinedTextField(s.question, vm::setQuestion, Modifier.fillMaxWidth(), minLines = 2,
                 label = { Text("Pertanyaan") }, placeholder = { Text(SUGGESTIONS.first()) })
             ChoiceRow(SUGGESTIONS, { it == s.question }, { it }, onSelect = vm::setQuestion)
             Button(onClick = vm::ask, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) {
-                Text(if (s.busy) "Sedang berpikir…" else "Tanya")
+                Text(if (s.busy) "Sedang berpikir… ${s.elapsed} dtk" else "Tanya")
             }
-            Text("Hanya transaksi periode \"${s.period.label}\" yang dikirim ke AI.",
+            Text("Sebut periodenya di pertanyaan (misal \"Januari\", \"bulan lalu\", \"minggu ini\"); tanpa periode dianggap bulan ini. " +
+                "Yang dikirim ke AI: transaksi periode itu dan ringkasan total per bulan.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            s.answer?.let { io.github.yuuarr.flowcast.ui.Panel { Text(it, Modifier.padding(16.dp)) } }
+            s.answer?.let {
+                io.github.yuuarr.flowcast.ui.Panel {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        s.scope?.let { scope ->
+                            Text("Periode: $scope", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(it)
+                    }
+                }
+            }
         }
     }
     if (s.needsNotice) AlertDialog(

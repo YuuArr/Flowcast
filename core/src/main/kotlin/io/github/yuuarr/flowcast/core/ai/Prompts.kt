@@ -44,17 +44,29 @@ object Prompts {
                 t.note,
             ).joinToString(" | ")
         }
-        return """
-            Kamu asisten keuangan pribadi. Jawab dalam Bahasa Indonesia, singkat dan jelas (maksimal 5 kalimat atau daftar pendek).
-            Periode: $periodLabel. Gunakan HANYA baris transaksi di bawah; jangan mengarang data lain.
-            Total yang sudah dihitung aplikasi (pakai angka ini persis): pengeluaran ${Rupiah.format(Ledger.total(txs, TxType.EXPENSE))}, pemasukan ${Rupiah.format(Ledger.total(txs, TxType.INCOME))}.
-            Transfer antar dompet dan penyesuaian saldo bukan pengeluaran/pemasukan.
-            Jika data tidak cukup untuk menjawab, katakan "tidak ada data" untuk hal itu.${ctx.plan?.let { "\n            Untuk pertanyaan soal boleh/aman membeli sesuatu, anggaran, tagihan, atau target, pakai rencana di bawah (angka sudah dihitung aplikasi).\n            Rencana keuangan pengguna:\n" + it.lines().joinToString("\n") { l -> "            $l" } }.orEmpty()}
-            Format baris: tanggal | jenis | jumlah (Rupiah) | kategori | dompet | merchant | catatan
-            $rows
-
-            Pertanyaan: $question
-        """.trimIndent()
+        val planBlock = ctx.plan?.let {
+            "\nUntuk pertanyaan soal boleh/aman membeli sesuatu, anggaran, tagihan, atau target, pakai rencana di bawah (angka sudah dihitung aplikasi).\nRencana keuangan pengguna:\n$it"
+        }.orEmpty()
+        val historyBlock = ctx.history?.takeIf { it.isNotBlank() }?.let {
+            "\nRingkasan per bulan dari seluruh riwayat (sudah dihitung aplikasi, pakai angka ini persis untuk bulan lain atau perbandingan):\n$it"
+        }.orEmpty()
+        val rowsBlock = if (txs.isEmpty()) {
+            "\nTidak ada baris transaksi rinci untuk periode ini; jawab dari ringkasan per bulan."
+        } else {
+            "\nTotal periode \"$periodLabel\" (pakai angka ini persis): pengeluaran ${Rupiah.format(Ledger.total(txs, TxType.EXPENSE))}, " +
+                "pemasukan ${Rupiah.format(Ledger.total(txs, TxType.INCOME))}." +
+                "\nBaris transaksi periode \"$periodLabel\" (tanggal | jenis | jumlah (Rupiah) | kategori | dompet | merchant | catatan):\n$rows"
+        }
+        return (
+            "Kamu asisten keuangan pribadi. Jawab dalam Bahasa Indonesia, singkat dan jelas (maksimal 5 kalimat atau daftar pendek).\n" +
+                "Hari ini ${ctx.today}. Periode yang ditanyakan: $periodLabel.\n" +
+                "Gunakan HANYA data di bawah; jangan mengarang atau menghitung ulang total. " +
+                "Transfer antar dompet dan penyesuaian saldo bukan pengeluaran/pemasukan.\n" +
+                "\"Pengeluaran terbesar\" bisa berarti kategori terbesar atau satu transaksi terbesar: jika tidak jelas, sebut keduanya.\n" +
+                "Jika data tidak cukup untuk menjawab, katakan \"tidak ada data\" untuk hal itu." +
+                planBlock + historyBlock + rowsBlock +
+                "\n\nPertanyaan: $question"
+            )
     }
 
     fun insight(s: MonthSummary, plan: String? = null): String {

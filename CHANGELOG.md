@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Ask AI has no period picker any more. The app reads the period from the question on the phone (month
+  names with or without a year, "bulan lalu", "minggu ini", "kemarin", "tahun ini", "3 bulan terakhir"…;
+  none named means this month). The AI gets that period's rows (none past 300; the summary has the totals)
+  plus one line per month of the whole history: income, spending per category, largest expense.
+  The answer shows the period it used, and the button counts the seconds while waiting.
+- Gemini 3 models get `thinkingLevel` (minimal for reading receipts, low for answers); Gemini 2.5 falls
+  back to `thinkingBudget`, then to the model default. The setting a model accepts is remembered.
 - AI answers no longer fail for taking too long:
   - Gemini thinks lightly (512-token budget) for Ask AI, insights and plan helpers, and falls back to the
     model's default when a model rejects the budget.

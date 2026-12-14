@@ -40,6 +40,8 @@ data class AiContext(
     val rules: List<CategoryRule> = emptyList(),
     /** The user's plan ([PlanBrief.text]) for Ask AI; null when not shared. */
     val plan: String? = null,
+    /** Month-by-month summary of the whole history ([AskScope.history]) for Ask AI; null when not sent. */
+    val history: String? = null,
 )
 
 /** Failures a provider reports; each has an Indonesian message for the user. */

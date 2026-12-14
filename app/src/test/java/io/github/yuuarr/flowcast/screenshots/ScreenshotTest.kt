@@ -138,6 +138,24 @@ class ScreenshotTest {
         shoot("summary")
     }
 
+    @Test fun ask() {
+        demoData()
+        val fake = FakeAiProvider(reply = "Di Desember 2026, kategori terbesarmu Makan (Rp180.000). " +
+            "Transaksi tunggal terbesar: belanja bulanan Rp120.000 di Superindo.")
+        val vm = io.github.yuuarr.flowcast.ui.ask.AskViewModel(t.repo, { fake }, MutableStateFlow(true), {}, t.clock)
+        compose.setContent {
+            FlowcastTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    io.github.yuuarr.flowcast.ui.ask.AskScreen(vm) {}
+                }
+            }
+        }
+        vm.setQuestion("Apa pengeluaran terbesarku bulan ini?")
+        vm.ask()
+        compose.waitUntil(60_000) { vm.state.value.answer != null }
+        shoot("ask")
+    }
+
     @Test fun tx_edit_and_nav() {
         demoData()
         val vm = io.github.yuuarr.flowcast.ui.tx.TxEditViewModel(t.repo, t.clock, null)

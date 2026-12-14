@@ -18,7 +18,7 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 | **Quick add, offline** | "makan 5k, parkir 7k pakai dana" is read on the phone without the AI; harder sentences go to the AI |
 | **AI entry from photos** | Receipts and e-wallet screenshots (DANA), from the gallery or the camera |
 | **Learns your categories** | Correct a merchant's category once; next time it is applied automatically |
-| **Ask AI** | "Pengeluaran terbesarku untuk apa?" over this week, this month or last month |
+| **Ask AI** | "Pengeluaran terbesar bulan Januari?": the period is read from the question (month names, "bulan lalu", "minggu ini", "3 bulan terakhir"…) |
 | **Monthly summary** | Totals per category, change vs last month, biggest items, optional AI insight |
 | **Wallets** | Cash, DANA, bank; transfers; balance adjustment that is not counted as spending |
 | **Export and backup** | CSV for Excel/Sheets; JSON backup and restore through the system file picker |
@@ -43,8 +43,8 @@ Rendered from the app's own code with demo data (`ScreenshotTest`):
 | <img src="docs/screenshots/history.png" width="240"> | <img src="docs/screenshots/wallets.png" width="240"> | <img src="docs/screenshots/tx_edit.png" width="240"> |
 | **Quick add** | **Quick add: read on the phone** | **Transaction details** |
 | <img src="docs/screenshots/entry_empty.png" width="240"> | <img src="docs/screenshots/entry_quick.png" width="240"> | <img src="docs/screenshots/tx_detail.png" width="240"> |
-| **Dark mode** | **Archived wallets (dark)** | |
-| <img src="docs/screenshots/home_dark.png" width="240"> | <img src="docs/screenshots/wallets_archived_dark.png" width="240"> | <img src="docs/screenshots/plan_dark.png" width="240"> |
+| **Dark mode** | **Archived wallets (dark)** | **Ask AI** |
+| <img src="docs/screenshots/home_dark.png" width="240"> | <img src="docs/screenshots/wallets_archived_dark.png" width="240"> | <img src="docs/screenshots/ask.png" width="240"> |
 
 | Home with safe-to-spend | Plan | What-if |
 |---|---|---|
@@ -72,7 +72,7 @@ Every build is signed with the same key, so a newer APK installs over an older o
 
 - All transactions, wallets and settings are stored only on the phone (Room/SQLite). No account, no analytics, no crash upload.
 - Data leaves the phone only when you use an AI feature, and only what that feature needs:
-  the text or photo you are recording, the transactions of the period you ask about, or a month's per-category totals for an insight.
+  the text or photo you are recording, the transactions of the period you ask about plus month-by-month totals, or a month's per-category totals for an insight.
 - **Gemini free tier:** Google may use content sent on the free tier to improve its models. The app shows this before the first AI use.
   Use paid Gemini or Claude if you do not want that.
 - API keys are encrypted with an Android Keystore AES-GCM key and are never logged or included in the app or this repository.
@@ -125,7 +125,7 @@ Flowcast adalah aplikasi Android pencatat keuangan pribadi berbantuan AI. Catat 
 ("bakso 15rb, parkir goceng pakai DANA") atau foto struk/screenshot DANA; AI mengubahnya menjadi draf transaksi
 yang Anda periksa dulu sebelum disimpan. Ada fitur tanya-jawab ("pengeluaran terbesarku untuk apa?"), ringkasan
 bulanan, beberapa dompet, ekspor CSV, cadangan data, dan kunci aplikasi. Semua data tersimpan di HP; yang dikirim
-ke AI hanya teks/foto yang sedang dicatat atau transaksi periode yang ditanyakan. AI bisa memakai Gemini (gratis)
+ke AI hanya teks/foto yang sedang dicatat atau transaksi periode yang ditanyakan beserta total per bulan. AI bisa memakai Gemini (gratis)
 atau Claude (berbayar) dengan API key milik sendiri.
 
 Tab **Rencana** menghitung *batas aman belanja hari ini* sampai tanggal uang saku berikutnya (setelah tagihan

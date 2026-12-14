@@ -13,6 +13,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -77,24 +78,40 @@ class GeminiProviderTest {
         assertThrows(AiError.Timeout::class.java) { runBlocking { p.extract(AiInput.Text("x"), ctx) } }
     }
 
-    @Test fun extract_turns_thinking_off_text_answers_think_lightly() = runBlocking {
+    private fun thinking(body: String) =
+        Json.parseToJsonElement(body).jsonObject["generationConfig"]?.jsonObject?.get("thinkingConfig")?.jsonObject
+
+    @Test fun extract_asks_for_minimal_thinking_text_answers_for_low() = runBlocking {
         server.enqueue(candidate(okDraft))
         provider.extract(AiInput.Text("makan 15rb"), ctx)
-        val gen = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["generationConfig"]!!.jsonObject
-        assertEquals("0", gen["thinkingConfig"]!!.jsonObject["thinkingBudget"]!!.jsonPrimitive.content)
+        assertEquals("minimal", thinking(server.takeRequest().body.readUtf8())!!["thinkingLevel"]!!.jsonPrimitive.content)
         server.enqueue(candidate("ok"))
         provider.answer("?", "Bulan ini", emptyList(), ctx)
-        val gen2 = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["generationConfig"]!!.jsonObject
-        assertEquals("$GEMINI_LIGHT_THINKING", gen2["thinkingConfig"]!!.jsonObject["thinkingBudget"]!!.jsonPrimitive.content)
-        assertFalse(gen2.containsKey("responseMimeType"))
+        val body = server.takeRequest().body.readUtf8()
+        assertEquals("low", thinking(body)!!["thinkingLevel"]!!.jsonPrimitive.content)
+        assertFalse(Json.parseToJsonElement(body).jsonObject["generationConfig"]!!.jsonObject.containsKey("responseMimeType"))
     }
 
-    @Test fun text_answer_falls_back_to_default_thinking_when_budget_rejected() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"code":400,"message":"thinking_budget is not supported by this model.","status":"INVALID_ARGUMENT"}}"""))
+    private val rejectLevel = MockResponse().setResponseCode(400)
+        .setBody("""{"error":{"code":400,"message":"Thinking level is not supported for this model.","status":"INVALID_ARGUMENT"}}""")
+
+    @Test fun older_models_get_a_budget_and_the_choice_is_remembered() = runBlocking {
+        server.enqueue(rejectLevel)
         server.enqueue(candidate("jawaban"))
         assertEquals("jawaban", provider.complete("halo"))
         server.takeRequest()
-        assertFalse(server.takeRequest().body.readUtf8().contains("thinkingConfig"))
+        assertEquals("$GEMINI_LIGHT_THINKING", thinking(server.takeRequest().body.readUtf8())!!["thinkingBudget"]!!.jsonPrimitive.content)
+        server.enqueue(candidate("lagi"))
+        assertEquals("lagi", provider.complete("halo"))
+        assertEquals("$GEMINI_LIGHT_THINKING", thinking(server.takeRequest().body.readUtf8())!!["thinkingBudget"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun model_rejecting_every_setting_gets_its_default() = runBlocking {
+        repeat(4) { server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"code":400,"message":"Budget 0 is invalid. This model only works in thinking mode."}}""")) }
+        server.enqueue(candidate(okDraft))
+        assertEquals(15_000L, provider.extract(AiInput.Text("makan 15rb"), ctx).single().amount)
+        repeat(4) { server.takeRequest() }
+        assertNull(thinking(server.takeRequest().body.readUtf8()))
     }
 
     @Test fun overloaded_server_is_retried_then_reported_as_Busy() = runBlocking {
@@ -105,14 +122,6 @@ class GeminiProviderTest {
         repeat(3) { server.enqueue(MockResponse().setResponseCode(503)) }
         assertThrows(AiError.Busy::class.java) { runBlocking { provider.complete("halo") } }
         assertEquals(5, server.requestCount)
-    }
-
-    @Test fun retries_without_thinking_when_model_rejects_it() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"code":400,"message":"Budget 0 is invalid. This model only works in thinking mode.","status":"INVALID_ARGUMENT"}}"""))
-        server.enqueue(candidate(okDraft))
-        assertEquals(15_000L, provider.extract(AiInput.Text("makan 15rb"), ctx).single().amount)
-        server.takeRequest()
-        assertFalse(server.takeRequest().body.readUtf8().contains("thinkingConfig"))
     }
 
     @Test fun parses_candidate_text_json() = runBlocking {

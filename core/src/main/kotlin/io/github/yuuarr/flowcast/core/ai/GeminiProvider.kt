@@ -21,8 +21,19 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.delay
 import java.util.Base64
 
-/** Thinking budget (tokens) for short text answers: enough to reason, small enough to stay fast. */
+/** Thinking budget (tokens) for short text answers on Gemini 2.5: enough to reason, small enough to stay fast. */
 const val GEMINI_LIGHT_THINKING = 512
+
+/** How much a Gemini model may think before answering. */
+internal sealed interface Thinking {
+    data class Level(val level: String) : Thinking
+    data class Budget(val tokens: Int) : Thinking
+    data object Default : Thinking
+}
+
+/** Reading a receipt needs no thinking; Pro models cannot turn it off, so they get the lowest they allow. */
+private val EXTRACT_THINKING = listOf(Thinking.Level("minimal"), Thinking.Budget(0), Thinking.Level("low"), Thinking.Budget(128))
+private val TEXT_THINKING = listOf(Thinking.Level("low"), Thinking.Budget(GEMINI_LIGHT_THINKING))
 
 private const val GEMINI_ATTEMPTS = 3
 
@@ -54,42 +65,55 @@ class GeminiProvider(
         }
         // Thinking makes a receipt take minutes on some models; reading one needs none. Models that
         // cannot turn it off answer 400, and then we ask again with the model's default.
-        return Drafts.fromJson(withThinking(parts, json = true, budget = 0), ctx, ctx.rules, ctx.categoryNames)
+        return Drafts.fromJson(withThinking(parts, json = true, EXTRACT_THINKING), ctx, ctx.rules, ctx.categoryNames)
     }
 
     // Short answers need little thinking. Thinking models stay silent until they finish, and with
-    // their default (often minutes) the request hit the read timeout; a small budget keeps them quick.
+    // their default (often minutes) the request hit the read timeout; a small setting keeps them quick.
     override suspend fun answer(question: String, periodLabel: String, txs: List<Tx>, ctx: AiContext): String =
-        withThinking(buildJsonArray { add(textPart(Prompts.answer(question, periodLabel, txs, ctx))) }, json = false)
+        withThinking(buildJsonArray { add(textPart(Prompts.answer(question, periodLabel, txs, ctx))) }, json = false, TEXT_THINKING)
 
     override suspend fun insight(summary: MonthSummary, plan: String?): String =
-        withThinking(buildJsonArray { add(textPart(Prompts.insight(summary, plan))) }, json = false)
+        withThinking(buildJsonArray { add(textPart(Prompts.insight(summary, plan))) }, json = false, TEXT_THINKING)
 
     override suspend fun complete(prompt: String): String =
-        withThinking(buildJsonArray { add(textPart(prompt)) }, json = false)
+        withThinking(buildJsonArray { add(textPart(prompt)) }, json = false, TEXT_THINKING)
+
+    /** Index into a thinking ladder that this model accepted last time, so later calls skip the 400s. */
+    private val accepted = java.util.concurrent.ConcurrentHashMap<List<Thinking>, Int>()
 
     /**
-     * Asks with a thinking [budget] (0 = none). Models that reject that budget answer 400, and then
-     * we ask again with the model's default.
+     * Tries each [ladder] step in order: Gemini 3 takes `thinkingLevel`, Gemini 2.5 takes
+     * `thinkingBudget`, and some models allow neither. A model that rejects a setting answers 400
+     * quickly; the last resort is the model's default.
      */
-    private suspend fun withThinking(parts: JsonArray, json: Boolean, budget: Int = GEMINI_LIGHT_THINKING): String =
-        try {
-            generate(parts, json, budget)
-        } catch (e: AiError.BadResponse) {
-            if (!e.detail.startsWith("HTTP 400") || !e.detail.contains("thinking", ignoreCase = true)) throw e
-            generate(parts, json, null)
+    private suspend fun withThinking(parts: JsonArray, json: Boolean, ladder: List<Thinking>): String {
+        val steps = ladder + Thinking.Default
+        var i = accepted[ladder] ?: 0
+        while (true) {
+            try {
+                return generate(parts, json, steps[i]).also { accepted[ladder] = i }
+            } catch (e: AiError.BadResponse) {
+                val rejected = e.detail.startsWith("HTTP 400") && e.detail.contains("thinking", ignoreCase = true)
+                if (!rejected || i == steps.lastIndex) throw e
+                i++
+            }
         }
+    }
 
-    /** [thinkingBudget] null leaves the model's default. */
-    private suspend fun generate(parts: JsonArray, json: Boolean, thinkingBudget: Int?): String {
+    private suspend fun generate(parts: JsonArray, json: Boolean, thinking: Thinking): String {
         val body = buildJsonObject {
             putJsonArray("contents") { add(buildJsonObject { put("role", "user"); put("parts", parts) }) }
-            if (json || thinkingBudget != null) putJsonObject("generationConfig") {
+            if (json || thinking != Thinking.Default) putJsonObject("generationConfig") {
                 if (json) {
                     put("responseMimeType", "application/json")
                     put("responseSchema", Prompts.geminiSchema)
                 }
-                if (thinkingBudget != null) putJsonObject("thinkingConfig") { put("thinkingBudget", thinkingBudget) }
+                when (thinking) {
+                    is Thinking.Level -> putJsonObject("thinkingConfig") { put("thinkingLevel", thinking.level) }
+                    is Thinking.Budget -> putJsonObject("thinkingConfig") { put("thinkingBudget", thinking.tokens) }
+                    Thinking.Default -> {}
+                }
             }
         }
         val url = baseUrl.newBuilder().addPathSegments("v1beta/models").addPathSegment("$model:generateContent").build()
