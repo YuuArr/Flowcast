@@ -9,6 +9,9 @@ plain Indonesian and get a monthly summary. Your data stays on your phone.
 
 > Ringkasan (Bahasa Indonesia) ada di [bawah](#ringkasan-bahasa-indonesia).
 
+<p align="center"><img src="docs/demo.gif" width="300" alt="Flowcast tour: Home, Quick add, manual entry, Ask AI, Plan, what-if, history calendar"></p>
+<p align="center"><sub>A tour rendered from the app's own Compose code with the demo user "Rina"; the AI replies are scripted in the test.</sub></p>
+
 ## Features
 
 | | |
@@ -101,7 +104,39 @@ core/ (pure Kotlin/JVM, unit-tested without Android)
  └─ ai/        provider contract, prompts, JSON schema, draft validation, Gemini + Claude providers
 ```
 
+```mermaid
+flowchart LR
+    subgraph Phone["Android phone (all data stays here)"]
+        UI["Compose screens<br/>+ ViewModels"] --> Repo["Repository"]
+        Repo --> Room[("Room / SQLite")]
+        UI --> Core["core (pure Kotlin)<br/>Money · Ledger · Planning<br/>QuickParse · AskScope"]
+        Notif["Notification listener<br/>(opt-in, no AI)"] --> Core
+        Notif --> Repo
+        Keys["KeyVault<br/>Keystore AES-GCM"] --> AI
+        Core --> AI["AI layer<br/>prompts · schema · Drafts"]
+    end
+    AI -- "only what a feature needs" --> Gemini["Google Gemini"]
+    AI -- "only what a feature needs" --> Claude["Anthropic Claude"]
+    AI --> Review["Draft review screen"] --> Repo
+```
+
 More detail: [docs/architecture.md](docs/architecture.md).
+
+## Engineering decisions
+
+- **Money is `Long` whole Rupiah**, never floating point. Indonesian input (`15rb`, `1,5jt`, `goceng`) is parsed in
+  `core`, and totals are computed by the app. The AI is told to use those numbers rather than do its own arithmetic.
+- **AI output is a draft, never a write.** Replies must match a JSON schema. `Drafts.fromJson` flags odd amounts,
+  unknown categories and future dates, and nothing reaches the database until the user saves.
+- **Local first, AI second.** Short notes ("parkir 7k pakai dana"), payment notifications and the period in an
+  Ask AI question ("bulan Januari", "3 bulan terakhir") are all read on the phone without a network call.
+- **Small prompts, quick answers.** Ask AI sends one period's rows plus one summary line per month, instead of the
+  whole history. Thinking models get a low thinking level (Gemini 3 `thinkingLevel`, Gemini 2.5 `thinkingBudget`,
+  Claude low effort), fall back step by step when a model rejects a setting, and retry when the server is busy.
+- **Secrets stay out of the repo and the APK.** API keys are typed into Settings and encrypted with a
+  non-exportable Keystore key. Tests check that the key never appears in URLs, errors or `toString()`.
+- **Tested without a phone.** `core` runs on the JVM (MockWebServer for the AI providers). The app layer uses
+  Robolectric with an in-memory Room database, Room migration tests, and screenshot tests that render the README images.
 
 ## Build
 

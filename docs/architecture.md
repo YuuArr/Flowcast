@@ -29,8 +29,23 @@ text / photo ──► AiProvider.extract ──► JSON (shared schema) ──�
 4. Nothing is written until the user taps **Simpan semua**; flagged drafts must be edited first. Errors
    (rate limit, bad key, no network, refusal) keep the user's input and show an Indonesian message.
 
-**Ask AI** sends only the chosen period's rows plus totals the app computed itself, and answers an empty period
-locally without calling the AI. **Monthly insight** sends only per-category totals.
+**Ask AI** has no period picker. `AskScope.detect` reads the period from the question on the phone (month
+names with or without a year, "bulan lalu", "minggu ini", "kemarin", "3 bulan terakhir"; this month when none is
+named). The AI gets that period's rows (none past 300) and `AskScope.history`: one line per month with income,
+spending per category and the largest expense. With no transactions at all, the app answers locally.
+**Monthly insight** sends only per-category totals. When the user allows it, both also get `PlanBrief.text()`
+(budgets, bills, goals, debts without people's names).
+
+**Speed:** thinking models are asked to think lightly. The order is Gemini `thinkingLevel` (minimal for reading,
+low for answers), then `thinkingBudget`, then the model default. The step a model accepts is remembered. Claude
+runs at low effort. Overloaded servers (5xx) are retried up to 3 times.
+
+## Notifications
+
+`PaymentNotifications.Listener` (a `NotificationListenerService`) only runs when the user turns it on and grants
+access. For the apps the user ticked, `NotificationParser` (in `core`, no AI) keeps the amount, direction, other
+party and time. The notification text itself is dropped. Drafts wait in the `notif_drafts` table (deduplicated
+per app, amount and minute) until the user reviews them.
 
 ## Storage and security
 
