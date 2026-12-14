@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.1 — 2026-12-14
+
+Planning, notifications and a faster Ask AI.
 
 - Ask AI has no period picker any more. The app reads the period from the question on the phone (month
   names with or without a year, "bulan lalu", "minggu ini", "kemarin", "tahun ini", "3 bulan terakhir"…;

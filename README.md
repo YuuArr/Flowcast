@@ -60,7 +60,7 @@ Rendered from the app's own code with demo data (`ScreenshotTest`):
 
 ## Install
 
-1. Open the latest [release](https://github.com/YuuArr/Flowcast/releases) on your phone and download `flowcast-v1.0.apk`.
+1. Open the latest [release](https://github.com/YuuArr/Flowcast/releases) on your phone and download `flowcast-v1.1.apk`.
 2. Open the file and allow installing from your browser or file manager when Android asks.
 3. In **Pengaturan → AI**, paste an API key:
    - Gemini (free): create one at [Google AI Studio](https://aistudio.google.com/apikey), then tap **Muat model**.
